@@ -727,7 +727,7 @@ const CATS = {
       {t:'fact',s:'Gabriel’s Horn (y=1/x revolved) has finite volume yet infinite surface area — fillable, but unpaintable.'},
       {t:'use',s:'Arc-length integrals tell engineers exactly how much cable a suspension bridge’s curve requires.'}
     ]},
-  calc3:{name:'Calculus III', color:COL.calc3, n:'03', desc:'Vectors, multivariable functions, and multiple integrals. Chapters 12–15.',
+  calc3:{name:'Calculus III', color:COL.calc3, n:'03', desc:'Vectors, multivariable functions, multiple integrals, and vector fields. Chapters 12–16.',
     facts:[
       {t:'fact',s:'The gradient ∇f always points straight uphill — the basis of how ML models “descend” to an answer.'},
       {t:'use',s:'Maxwell’s equations, written in vector calculus (div & curl), predicted radio waves 20 years before anyone detected them.'},
@@ -3511,6 +3511,166 @@ add({ id:'gradient-field', cat:'calc3', tag:'interactive', title:'Gradient & Dir
       const gs=1/(gmag||1)*1.4; ch.arrow(x0,y0,x0+gx*gs/1.4*0.9,y0+gy*gs/1.4*0.9,COL.coral,2.8);
       ch.arrow(x0,y0,x0+u[0]*1.2,y0+u[1]*1.2,COL.calc1,2.4);
       ch.dot(x0,y0,COL.ink,5); ch.axisX(niceTicks(ch.xmin,ch.xmax,5)); ch.axisY(niceTicks(ch.ymin,ch.ymax,5));
+    }
+    render();
+  }
+});
+
+/* ----- 15b. What the Gradient Measures: Steepness in Every Direction (Ch 14.6) ----- */
+add({ id:'gradient-measures', cat:'calc3', tag:'interactive', title:'What Does the Gradient Measure?', diff:'adv', ch:'Ch 14.6',
+  questions:['Why does the directional-derivative curve on the right always pass through the origin, no matter what f is?','The farthest point on that curve from the origin — why is it always exactly ∇f itself?','At the two angles where the curve crosses the origin, what do those directions look like on the contour map?'],
+  blurb:'The gradient turns a scalar field f(x,y) into a vector. Sweep a direction all the way around a point and watch the directional derivative trace a curve — the gradient is simply its farthest reach.',
+  build(host){
+    const fin=makeFnInput('f(x, y)','x^2 + y^2 - x*y',['x','y'],()=>render());
+    const px=UI.slider({label:'point x',min:-3,max:3,step:.1,value:1.2,fmt:v=>v.toFixed(1),oninput:render});
+    const py=UI.slider({label:'point y',min:-3,max:3,step:.1,value:.6,fmt:v=>v.toFixed(1),oninput:render});
+    const dir=UI.slider({label:'chosen direction u (°)',min:0,max:360,step:2,value:40,fmt:v=>v+'°',oninput:render});
+    const stats=UI.statsBox();
+    const plotA=UI.plotCard('Contours + gradient field · coral = ∇f at the point · blue = chosen direction',300);
+    const plotB=UI.plotCard('Directional derivative Dᵤf as u sweeps 360° — this is what "measuring in every direction" looks like',300);
+    host.appendChild(UI.appGrid([fin,px,py,dir,stats,
+      UI.note('At a point, the <b>directional derivative</b> D<sub>u</sub>f = ∇f·u is a single number that measures the rate of change of f if you started walking in direction u. Sweep u around a full circle and D<sub>u</sub>f traces a <b>circle through the origin</b> (right plot) — this is a geometric fact, not a coincidence. The single farthest point on that circle is the <b>gradient</b> ∇f: it names the one direction (and the one rate) of <em>steepest increase</em>, and its length |∇f| is that maximum rate. Perpendicular to ∇f, the curve crosses zero — moving along a contour line changes f not at all.')
+    ],[plotA,plotB]));
+    plotA.enableZoom(render);
+    function render(){
+      const f=fin.fn(); if(!f)return;
+      const x0=px.get(),y0=py.get(),th=dir.get()*Math.PI/180;
+      const g=(x,y)=>f(x,y);
+      const [gx,gy]=M.grad(g,x0,y0); const gmag=Math.hypot(gx,gy); const phi=Math.atan2(gy,gx);
+      const u=[Math.cos(th),Math.sin(th)]; const Du=gx*u[0]+gy*u[1];
+      stats.set([{k:'∇f',v:`(${M.round(gx,2)}, ${M.round(gy,2)})`,accent:1},{k:'|∇f|  (max rate)',v:M.round(gmag,3),accent:1},{k:'direction of ∇f',v:M.round(phi*180/Math.PI,1)+'°'},{k:'Dᵤf (chosen u)',v:M.round(Du,3),accent:1}]);
+      // ---- left: contours + gradient field ----
+      const lim=3.2; const ch=plotA.chart({m:{t:12,r:12,b:26,l:32}}); ch.setX(-lim,lim).setY(-lim,lim); ch.clear();
+      ch.gridlines(niceTicks(ch.xmin,ch.xmax,6),niceTicks(ch.ymin,ch.ymax,6)); ch.axes();
+      let zs=[]; for(let i=0;i<20;i++)for(let j=0;j<20;j++)zs.push(g(-lim+2*lim*i/19,-lim+2*lim*j/19)); zs=zs.filter(isFinite);
+      const zlo=M.min(zs),zhi=M.max(zs); const levels=[]; for(let k=1;k<12;k++)levels.push(zlo+(zhi-zlo)*k/12);
+      drawContours(ch,g,levels,COL.calc3,0.4);
+      for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++){ const X=i*1.3,Y=j*1.3; const [a,b]=M.grad(g,X,Y); const L=Math.hypot(a,b)||1; const s=0.5; ch.arrow(X,Y,X+a/L*s,Y+b/L*s,hexA(COL.calc2,.4),1.4); }
+      const gs=gmag?1.4/gmag*0.9:0;
+      ch.arrow(x0,y0,x0+gx*gs,y0+gy*gs,COL.coral,2.8);
+      ch.arrow(x0,y0,x0+u[0]*1.2,y0+u[1]*1.2,COL.calc1,2.4);
+      ch.dot(x0,y0,COL.ink,5); ch.axisX(niceTicks(ch.xmin,ch.xmax,5)); ch.axisY(niceTicks(ch.ymin,ch.ymax,5));
+      // ---- right: directional-derivative rose (a circle through the origin) ----
+      const R=Math.max(0.6,gmag*1.3);
+      const cr=plotB.chart({m:{t:12,r:12,b:26,l:32}}); cr.setX(-R,R).setY(-R,R); cr.clear();
+      cr.gridlines(niceTicks(cr.xmin,cr.xmax,5),niceTicks(cr.ymin,cr.ymax,5)); cr.axes();
+      const N=220; const pxs=[],pys=[];
+      for(let i=0;i<=N;i++){ const t=Math.PI*2*i/N; const D=gx*Math.cos(t)+gy*Math.sin(t); pxs.push(cr.X(D*Math.cos(t))); pys.push(cr.Y(D*Math.sin(t))); }
+      cr.pline(pxs,pys,hexA(COL.calc3,.85),2.2);
+      cr.dot(0,0,COL.ink,3.5);
+      cr.arrow(0,0,gx,gy,COL.coral,2.6);
+      cr.arrow(0,0,Du*u[0],Du*u[1],COL.calc1,2.4);
+      cr.axisX(niceTicks(cr.xmin,cr.xmax,4)); cr.axisY(niceTicks(cr.ymin,cr.ymax,4));
+    }
+    render();
+  }
+});
+
+/* ----- 15c. What Divergence Measures: Source or Sink? (Ch 16.1) ----- */
+add({ id:'divergence-field', cat:'calc3', tag:'interactive', title:'What Does Divergence Measure?', diff:'adv', ch:'Ch 16.1',
+  questions:['Where the arrows spread out more than they come in, is divergence positive or negative there?','The "pure rotation" preset has arrows everywhere yet zero divergence — why doesn\\u2019t spinning count as expansion?','What would negative divergence mean if F were a fluid\\u2019s velocity — where would you expect fluid to be draining out?'],
+  blurb:'A vector field F = (P, Q) can push things apart or pull them together. Divergence is the single number, at each point, that measures which — and by how much.',
+  build(host){
+    const Pin=makeFnInput('P(x, y) — x-component of F','x/2',['x','y'],()=>render());
+    const Qin=makeFnInput('Q(x, y) — y-component of F','y/2',['x','y'],()=>render());
+    const presets=UI.buttons([
+      {label:'Source',onclick:()=>preset('x/2','y/2')},
+      {label:'Sink',onclick:()=>preset('-x/2','-y/2')},
+      {label:'Pure rotation',onclick:()=>preset('-y','x')},
+      {label:'Shear flow',onclick:()=>preset('y','0')},
+      {label:'Saddle flow',onclick:()=>preset('x','-y')}
+    ]);
+    const px=UI.slider({label:'probe x',min:-3,max:3,step:.1,value:1,fmt:v=>v.toFixed(1),oninput:render});
+    const py=UI.slider({label:'probe y',min:-3,max:3,step:.1,value:.6,fmt:v=>v.toFixed(1),oninput:render});
+    const stats=UI.statsBox();
+    const plot=UI.plotCard('Field arrows · background = divergence (red = source, blue = sink) · dashed circle = probe',420);
+    host.appendChild(UI.appGrid([Pin,Qin,presets,px,py,stats,
+      UI.note('<b>Divergence</b> div F = ∇·F = ∂P/∂x + ∂Q/∂y measures whether the field is <b>spreading out</b> of a point (positive — a <em>source</em>) or <b>collapsing into</b> it (negative — a <em>sink</em>). It says nothing about rotation, only net outward flow per unit area. The dashed circle around the probe puffs outward (red) when divergence is positive there and shrinks (blue) when it\\u2019s negative — try each preset and watch it flip.')
+    ],[plot]));
+    plot.enableZoom(render);
+    function preset(pe,qe){ Pin.set(pe); Qin.set(qe); Pin.input.dispatchEvent(new Event('change')); Qin.input.dispatchEvent(new Event('change')); }
+    function divAt(P,Q,x,y,h=1e-3){ return (P(x+h,y)-P(x-h,y))/(2*h) + (Q(x,y+h)-Q(x,y-h))/(2*h); }
+    function render(){
+      const P=Pin.fn(), Q=Qin.fn(); if(!P||!Q)return;
+      const x0=px.get(),y0=py.get(); const d0=divAt(P,Q,x0,y0);
+      stats.set([{k:'F(x,y)',v:`(${M.round(P(x0,y0),2)}, ${M.round(Q(x0,y0),2)})`},{k:'∂P/∂x',v:M.round((P(x0+1e-3,y0)-P(x0-1e-3,y0))/2e-3,3)},{k:'∂Q/∂y',v:M.round((Q(x0,y0+1e-3)-Q(x0,y0-1e-3))/2e-3,3)},{k:'div F = ∇·F',v:M.round(d0,3),accent:1}]);
+      const lim=3.2; const ch=plot.chart({m:{t:12,r:12,b:26,l:32}}); ch.setX(-lim,lim).setY(-lim,lim); ch.clear();
+      // background heatmap of divergence
+      const N=22, dxs=2*lim/N, dys=2*lim/N; let vmax=1e-6; const vals=[];
+      for(let i=0;i<N;i++){ vals.push([]); for(let j=0;j<N;j++){ const cx=-lim+dxs*(i+.5), cy=-lim+dys*(j+.5); const v=divAt(P,Q,cx,cy); vals[i].push(v); if(isFinite(v))vmax=Math.max(vmax,Math.abs(v)); } }
+      const ctx=ch.ctx;
+      for(let i=0;i<N;i++)for(let j=0;j<N;j++){ const v=vals[i][j]; if(!isFinite(v))continue; const t=M.clamp(Math.abs(v)/vmax,0,1);
+        ctx.fillStyle=hexA(v>=0?COL.coral:COL.calc1,0.08+0.42*t);
+        const xA=-lim+dxs*i, yA=-lim+dys*j;
+        ctx.fillRect(ch.X(xA),ch.Y(yA+dys),ch.X(xA+dxs)-ch.X(xA),ch.Y(yA)-ch.Y(yA+dys)); }
+      ch.gridlines(niceTicks(ch.xmin,ch.xmax,6),niceTicks(ch.ymin,ch.ymax,6)); ch.axes();
+      // field arrows
+      for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++){ const X=i*(2*lim/7),Y=j*(2*lim/7); const a=P(X,Y),b=Q(X,Y); const L=Math.hypot(a,b)||1; const s=0.42; ch.arrow(X,Y,X+a/L*s,Y+b/L*s,hexA(COL.ink,.5),1.4); }
+      // probe: dashed circle that visibly grows (source) or shrinks (sink)
+      const rad=M.clamp(0.55+0.4*(d0/(vmax||1)),0.18,1.05);
+      ctx.save(); ctx.setLineDash([4,3]); ctx.strokeStyle=d0>=0?COL.coral:COL.calc1; ctx.lineWidth=2.2;
+      ctx.beginPath(); ctx.ellipse(ch.X(x0),ch.Y(y0), Math.abs(ch.X(x0+rad)-ch.X(x0)), Math.abs(ch.Y(y0)-ch.Y(y0+rad)),0,0,M.TAU); ctx.stroke(); ctx.restore();
+      ch.dot(x0,y0,COL.ink,5);
+      ch.axisX(niceTicks(ch.xmin,ch.xmax,5)); ch.axisY(niceTicks(ch.ymin,ch.ymax,5));
+    }
+    render();
+  }
+});
+
+/* ----- 15d. What Curl Measures: How Fast Is It Spinning? (Ch 16.2) ----- */
+add({ id:'curl-field', cat:'calc3', tag:'interactive', title:'What Does Curl Measure?', diff:'adv', ch:'Ch 16.2',
+  questions:['If you dropped a tiny paddle wheel into the flow at the probe point, which way would it spin — and how fast?','The "shear flow" preset has every arrow pointing the same way — why is its curl not zero?','Can a field have strong divergence and zero curl at the same time? Which preset here shows that?'],
+  blurb:'A vector field F = (P, Q) can also swirl. Curl is the single number, at each point, that measures how fast — and which way — a paddle wheel dropped there would spin.',
+  build(host){
+    const Pin=makeFnInput('P(x, y) — x-component of F','-y',['x','y'],()=>render());
+    const Qin=makeFnInput('Q(x, y) — y-component of F','x',['x','y'],()=>render());
+    const presets=UI.buttons([
+      {label:'Rotation (CCW)',onclick:()=>preset('-y','x')},
+      {label:'Rotation (CW)',onclick:()=>preset('y','-x')},
+      {label:'Pure source',onclick:()=>preset('x/2','y/2')},
+      {label:'Shear flow',onclick:()=>preset('y','0')},
+      {label:'Saddle flow',onclick:()=>preset('x','-y')}
+    ]);
+    const px=UI.slider({label:'probe x',min:-3,max:3,step:.1,value:1,fmt:v=>v.toFixed(1),oninput:render});
+    const py=UI.slider({label:'probe y',min:-3,max:3,step:.1,value:.6,fmt:v=>v.toFixed(1),oninput:render});
+    const stats=UI.statsBox();
+    const plot=UI.plotCard('Field arrows · background = curl (green = spins CCW, amber = spins CW) · curved arrow = paddle wheel at the probe',420);
+    host.appendChild(UI.appGrid([Pin,Qin,presets,px,py,stats,
+      UI.note('<b>Curl</b> (its z-component, in 2D) = ∂Q/∂x − ∂P/∂y measures local <b>rotation</b>: drop an imaginary paddle wheel at a point and curl tells you which way it spins and how fast. Positive = counterclockwise, negative = clockwise, zero = no net spin there (even if the flow is fast). It says nothing about expansion — a field can push everything outward (divergence) with zero curl, or swirl in place (curl) with zero divergence. The curved arrow at the probe traces the direction and strength of the local spin — try the shear-flow preset to see rotation appear <em>without</em> anything visually circling.')
+    ],[plot]));
+    plot.enableZoom(render);
+    function preset(pe,qe){ Pin.set(pe); Qin.set(qe); Pin.input.dispatchEvent(new Event('change')); Qin.input.dispatchEvent(new Event('change')); }
+    function curlAt(P,Q,x,y,h=1e-3){ return (Q(x+h,y)-Q(x-h,y))/(2*h) - (P(x,y+h)-P(x,y-h))/(2*h); }
+    function drawCurlIndicator(ch,x0,y0,r,curl,vmax){
+      const dirCCW=curl>=0; const mag=M.clamp(Math.abs(curl)/(vmax||1e-6),0,1);
+      const sweep=(Math.PI*0.65+Math.PI*1.1*mag)*(dirCCW?1:-1);
+      const startAng=-sweep/2, endAng=startAng+sweep;
+      const col=dirCCW?COL.green:COL.amber; const ctx=ch.ctx;
+      ctx.save(); ctx.strokeStyle=hexA(col,0.9); ctx.lineWidth=2+2.4*mag; ctx.lineJoin='round'; ctx.lineCap='round'; ctx.beginPath();
+      const NN=32; for(let i=0;i<=NN;i++){ const th=startAng+sweep*i/NN; const X=ch.X(x0+r*Math.cos(th)), Y=ch.Y(y0+r*Math.sin(th)); if(i===0)ctx.moveTo(X,Y); else ctx.lineTo(X,Y); }
+      ctx.stroke(); ctx.restore();
+      const preTh=endAng-sweep*0.06;
+      ch.arrow(x0+r*Math.cos(preTh),y0+r*Math.sin(preTh),x0+r*Math.cos(endAng),y0+r*Math.sin(endAng),col,2.6);
+    }
+    function render(){
+      const P=Pin.fn(), Q=Qin.fn(); if(!P||!Q)return;
+      const x0=px.get(),y0=py.get(); const c0=curlAt(P,Q,x0,y0);
+      stats.set([{k:'F(x,y)',v:`(${M.round(P(x0,y0),2)}, ${M.round(Q(x0,y0),2)})`},{k:'∂Q/∂x',v:M.round((Q(x0+1e-3,y0)-Q(x0-1e-3,y0))/2e-3,3)},{k:'∂P/∂y',v:M.round((P(x0,y0+1e-3)-P(x0,y0-1e-3))/2e-3,3)},{k:'curl F (z-comp)',v:M.round(c0,3),accent:1}]);
+      const lim=3.2; const ch=plot.chart({m:{t:12,r:12,b:26,l:32}}); ch.setX(-lim,lim).setY(-lim,lim); ch.clear();
+      // background heatmap of curl
+      const N=22, dxs=2*lim/N, dys=2*lim/N; let vmax=1e-6; const vals=[];
+      for(let i=0;i<N;i++){ vals.push([]); for(let j=0;j<N;j++){ const cx=-lim+dxs*(i+.5), cy=-lim+dys*(j+.5); const v=curlAt(P,Q,cx,cy); vals[i].push(v); if(isFinite(v))vmax=Math.max(vmax,Math.abs(v)); } }
+      const ctx=ch.ctx;
+      for(let i=0;i<N;i++)for(let j=0;j<N;j++){ const v=vals[i][j]; if(!isFinite(v))continue; const t=M.clamp(Math.abs(v)/vmax,0,1);
+        ctx.fillStyle=hexA(v>=0?COL.green:COL.amber,0.08+0.42*t);
+        const xA=-lim+dxs*i, yA=-lim+dys*j;
+        ctx.fillRect(ch.X(xA),ch.Y(yA+dys),ch.X(xA+dxs)-ch.X(xA),ch.Y(yA)-ch.Y(yA+dys)); }
+      ch.gridlines(niceTicks(ch.xmin,ch.xmax,6),niceTicks(ch.ymin,ch.ymax,6)); ch.axes();
+      // field arrows
+      for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++){ const X=i*(2*lim/7),Y=j*(2*lim/7); const a=P(X,Y),b=Q(X,Y); const L=Math.hypot(a,b)||1; const s=0.42; ch.arrow(X,Y,X+a/L*s,Y+b/L*s,hexA(COL.ink,.5),1.4); }
+      drawCurlIndicator(ch,x0,y0,0.6,c0,vmax);
+      ch.dot(x0,y0,COL.ink,5);
+      ch.axisX(niceTicks(ch.xmin,ch.xmax,5)); ch.axisY(niceTicks(ch.ymin,ch.ymax,5));
     }
     render();
   }
