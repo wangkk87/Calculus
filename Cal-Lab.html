@@ -257,6 +257,16 @@ canvas{display:block;}
   *{animation-duration:.001ms!important;transition-duration:.001ms!important;}
 }
 .visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);}
+
+.clstudio>*{min-width:0}.clstudio .plot-card,.clstudio .ctrl{min-width:0}
+.clstudio select{max-width:100%}.clstudio table{width:100%;text-align:left}
+.clsteps,.clpredict{border-radius:12px;background:var(--paper-2);padding:14px}
+.abtn.clselected{background:var(--accent);color:white}.clsteps summary{cursor:pointer;font-weight:600}.clsteps ol{padding-left:20px}
+.app-head>.ctrl{margin:14px 0}.clhidden .quiz-wrap,.clhidden .viz,.clhidden .stats,.clhidden .note,.clhidden .formula{visibility:hidden}
+.lecturing .guiding,.lecturing .kbd{display:none}.lecturing .ctrl label,.lecturing .abtn,.lecturing .note,.lecturing .plot-title{font-size:1.05rem}
+#appletView:fullscreen{background:var(--paper);overflow:auto;padding:20px}
+.clstudio [hidden],.app-head [hidden]{display:none!important}
+@media(max-width:880px){.clstudio.app-grid{grid-template-columns:minmax(0,1fr)!important}.clstudio.app-grid>.panel{order:0}.clstudio.app-grid>.viz{order:1}}
 </style>
 </head>
 <body>
@@ -272,7 +282,7 @@ canvas{display:block;}
         <rect x="16" y="11" width="3.4" height="15" rx="1" fill="#0D9488" opacity="0.55"/>
         <circle cx="16" cy="6" r="2.3" fill="#15233A"/>
       </svg>
-      CalculusLab <span class="beta">v1</span>
+      CalculusLab <span class="beta">v2.0</span>
     </button>
     <nav id="topnav"></nav>
     <span class="visit-badge" id="visitBadge" title="Total visits to this page">
@@ -691,7 +701,7 @@ function marchingSquaresSegments(G,xmin,xmax,ymin,ymax,nx,ny){
 }
 function niceTicks(min,max,n=6){ const span=max-min||1; const step0=span/n; const mag=Math.pow(10,Math.floor(Math.log10(step0)));
   const norm=step0/mag; let step; if(norm<1.5)step=1; else if(norm<3)step=2; else if(norm<7)step=5; else step=10; step*=mag;
-  const t=[]; let v=Math.ceil(min/step)*step; while(v<=max+1e-9){ t.push(M.round(v,6)); v+=step; } return t; }
+  const t=[]; let v=Math.ceil(min/step)*step; while(v<=max+step*1e-8&&t.length<80){t.push(Math.abs(v)<step*1e-8?0:+v.toPrecision(10));if(v+step===v)break;v+=step;} return t; }
 // robust y-range padding: falls back to a scale-relative pad when the sampled
 // range is only floating-point noise (e.g. a perfectly flat/linear function).
 function padFor(lo,hi){ const range=hi-lo; const scale=Math.max(Math.abs(hi),Math.abs(lo),1);
@@ -1805,10 +1815,10 @@ add({ id:'epsilon-delta', cat:'calc1', tag:'interactive', title:'The ε–δ Def
       ch.line(a-span,L,a+span,L,hexA(COL.coral,.55),1.5,[5,4]);
       ch.curve(f,COL.calc1,2.6); ch.dot(a,L,COL.coral,5);
       // check: does f stay within ε across (a-δ,a+δ)?
-      let ok=true,worst=0; for(let i=0;i<=200;i++){ const x=a-dl+2*dl*i/200; if(Math.abs(x-a)<1e-9)continue; const dy=Math.abs(f(x)-L); if(dy>e)ok=false; worst=Math.max(worst,dy); }
+      let ok=true,worst=0; for(let i=1;i<200;i++){ const x=a-dl+2*dl*i/200; if(Math.abs(x-a)<1e-9)continue; const dy=Math.abs(f(x)-L); if(!isFinite(dy)||dy>=e)ok=false; worst=Math.max(worst,dy); }
       verdict.innerHTML = ok
-        ? `<b style="color:${COL.calc2}">✓ Works.</b> Across the whole δ-window the curve stays within ε = ${e.toFixed(2)} of L = ${M.round(L,3)}. (largest deviation ${M.round(worst,3)})`
-        : `<b style="color:${COL.coral}">✗ Too wide.</b> The curve escapes the ε-band (deviation reaches ${M.round(worst,3)} > ${e.toFixed(2)}). Shrink δ.`;
+        ? `<b style="color:${COL.calc2}">Sample check only.</b> At the tested interior points the curve stays within ε = ${e.toFixed(2)} of L = ${M.round(L,3)}. (largest deviation ${M.round(worst,3)})`
+        : `<b style="color:${COL.coral}">Check the domain or shrink δ.</b> A sampled value was undefined or reached the ε boundary (deviation reaches ${M.round(worst,3)} ≥ ${e.toFixed(2)}). Shrink δ.`;
       verdict.style.borderLeftColor = ok?COL.calc2:COL.coral;
     }
     function autoDelta(){ const f=fin.fn(); if(!f)return; const a=aIn.get(),L=f(a),e=eps.get();
@@ -2631,14 +2641,14 @@ add({ id:'solids-revolution', cat:'calc2', tag:'interactive', title:'Solids of R
     top.enableZoom(render); bot.enableZoom(render);
     function methodNote(){ noteEl.innerHTML = axisT.get()==='h'
       ? '<b>Horizontal axis y = k → disk / washer method.</b> Slices ⟂ to the axis are washers: V = ∫ₐᵇ π(R² − r²) dx, with R, r the far/near distances from the axis to the region\u2019s edges. A hole (washer) appears when the axis lies outside the region.'
-      : '<b>Vertical axis x = k → cylindrical-shell method.</b> Nested shells of radius ρ = |x − k| and height f(x): V = ∫ₐᵇ 2π|x − k|·f(x) dx. Each shell is literally a thin cylinder.'; }
+      : '<b>Vertical axis x = k → cylindrical-shell method.</b> Count each radius once. At ρ, merge the vertical segments from x = k ± ρ that lie in the interval. Integrate 2πρ times their combined height over distinct radii.'; }
     methodNote();
     function render(){
       const f=fin.fn(); if(!f)return; const parts=parseAB(ab.get()); if(!parts)return; let[a,b]=parts; if(b<a)[a,b]=[b,a];
       const N=n.get(), k=kIn.get(), horiz=axisT.get()==='h';
       let V;
-      if(horiz) V=M.integrate(x=>{ const d1=Math.abs(f(x)-k), d0=Math.abs(k); const R=Math.max(d1,d0), r=Math.min(d1,d0); return Math.PI*(R*R-r*r); },a,b,800);
-      else      V=M.integrate(x=>2*Math.PI*Math.abs(x-k)*Math.abs(f(x)),a,b,800);
+      if(horiz) V=M.integrate(x=>{ const d1=Math.abs(f(x)-k), d0=Math.abs(k); const R=Math.max(d1,d0), r=(f(x)-k)*(-k)<=0?0:Math.min(d1,d0); return Math.PI*(R*R-r*r); },a,b,800);
+      else      V=shellUnion(f,a,b,k);
       stats.set([{k:'axis',v:horiz?('y = '+M.round(k,2)):('x = '+M.round(k,2))},{k:'method',v:horiz?'washer':'shell'},{k:'volume V',v:M.round(V,3),accent:1},{k:'n',v:N}]);
       // ----- ranges -----
       const padx=(b-a)*0.12; const XL=a-padx,XR=b+padx;
@@ -2656,19 +2666,20 @@ add({ id:'solids-revolution', cat:'calc2', tag:'interactive', title:'Solids of R
       if(horiz){ ct.line(XL,k,XR,k,COL.coral,2); ct.shade(x=>2*k-f(x),a,b,hexA(COL.calc2,.08)); ct.curve(x=>2*k-f(x),hexA(COL.calc1,.35),1.4); }
       else { ct.vline(k,COL.coral,2); }
       // ----- BOTTOM: the solid -----
-      const cb=bot.chart(); cb.setX(XL,XR).setY(YL,YH); cb.clear(); cb.gridlines(niceTicks(cb.xmin,cb.xmax,6),null); cb.axisX(niceTicks(cb.xmin,cb.xmax,6));
+      const cb=bot.chart(); cb.setX(horiz?XL:Math.min(XL,2*k-XR),horiz?XR:Math.max(XR,2*k-XL)).setY(YL,YH); cb.clear(); cb.gridlines(niceTicks(cb.xmin,cb.xmax,6),null); cb.axisX(niceTicks(cb.xmin,cb.xmax,6));
       const ctx=cb.ctx, w=(b-a)/N;
       if(horiz){
         cb.line(XL,k,XR,k,hexA(COL.coral,.7),2);
         for(let i=0;i<N;i++){ const xL=a+i*w, xR=xL+w, xc=(xL+xR)/2; const fv=f(xc); if(!isFinite(fv))continue;
-          const d1=Math.abs(fv-k), d0=Math.abs(k); const R=Math.max(d1,d0), r=Math.min(d1,d0);
+          const d1=Math.abs(fv-k), d0=Math.abs(k); const R=Math.max(d1,d0), r=(fv-k)*(-k)<=0?0:Math.min(d1,d0);
           drawDiskCyl(ctx,cb,xL,xR,k,R,r);
         }
         cb.curve(f,hexA(COL.calc1,.45),1.4);
       } else {
         // nested cylindrical shells about x=k, drawn outer→inner
         cb.vline(k,hexA(COL.coral,.7),2);
-        const slices=[]; for(let i=0;i<N;i++){ const xc=a+(i+0.5)*w; const rho=Math.abs(xc-k), h=f(xc); if(isFinite(h))slices.push({rho,h}); }
+        const slices=[],l=Math.max(0,a-k,k-b),hmax=Math.max(Math.abs(k-a),Math.abs(b-k));
+        for(let i=0;i<N;i++){let rho=l+(i+.5)*(hmax-l)/N,heights=[0];for(let x of [k-rho,k+rho])if(x>=a&&x<=b)heights.push(f(x));for(let h of [Math.min(...heights),Math.max(...heights)])if(h&&isFinite(h))slices.push({rho,h})}
         slices.sort((p,q)=>q.rho-p.rho);
         slices.forEach(s=>drawShellCyl(ctx,cb,k,s.rho,s.h));
       }
@@ -3064,8 +3075,8 @@ add({ id:'improper-integrals', cat:'calc2', tag:'interactive', title:'Improper I
         else if(side==='lo'){ const b=bIn.get(); anchor=b; lim=infTail(f,b,-1); shadeLo=b-t; shadeHi=b; viewLo=b-t*1.12; viewHi=b+t*0.06; partLabel='∫₋ₜᵇ'; }
         else { const dn=infTail(f,0,-1), up=infTail(f,0,1); lim={total:dn.total+up.total,converges:dn.converges&&up.converges}; shadeLo=-t; shadeHi=t; viewLo=-t*1.12; viewHi=t*1.12; partLabel='∫₋ₜᵗ'; }
         const Ipartial=M.integrate(f,shadeLo,shadeHi,1500); const converges=lim.converges;
-        stats.set([{k:'cutoff t',v:t},{k:partLabel+' f',v:M.round(Ipartial,4),accent:1},{k:'limit value',v:converges?M.round(lim.total,4):'∞',accent:1},{k:'verdict',v:converges?'converges':'diverges'}]);
-        verdict.innerHTML=converges?`<b style="color:${COL.calc2}">Converges</b> to ≈ ${M.round(lim.total,4)} as the limit → ${side==='both'?'±∞':(side==='up'?'+∞':'−∞')}.`:`<b style="color:${COL.coral}">Diverges.</b> The accumulated area never settles.`;
+        stats.set([{k:'cutoff t',v:t},{k:partLabel+' f',v:M.round(Ipartial,4),accent:1},{k:'limit value',v:converges?M.round(lim.total,4):'Unresolved',accent:1},{k:'verdict',v:converges?'appears stable':'unresolved'}]);
+        verdict.innerHTML=(converges?'Estimated limit ≈ '+M.round(lim.total,5):'Tail unresolved at the tested cutoffs.')+' Numerical evidence alone does not establish convergence.';
         verdict.style.borderLeftColor=converges?COL.calc2:COL.coral;
         const ch=top.chart(); ch.setX(viewLo,viewHi); const xs=[]; for(let i=0;i<=120;i++)xs.push(viewLo+(viewHi-viewLo)*i/120); setYfrom(ch,f,xs);
         ch.clear(); ch.gridlines(niceTicks(ch.xmin,ch.xmax,6),niceTicks(ch.ymin,ch.ymax,5)); ch.axes();
@@ -3085,10 +3096,10 @@ add({ id:'improper-integrals', cat:'calc2', tag:'interactive', title:'Improper I
         const aBig=Math.abs(f(a+eps))>Math.abs(f(b-eps));
         const Ipartial=interior?(M.integrate(f,a,c-eps,1500)+M.integrate(f,c+eps,b,1500)):(aBig?M.integrate(f,a+eps,b,2500):M.integrate(f,a,b-eps,2500));
         const converges=lim.converges;
-        stats.set([{k:'[a, b]',v:`[${M.round(a,2)}, ${M.round(b,2)}]`},{k:'discontinuity',v:`x = ${M.round(c,2)}${interior?' (interior)':''}`},{k:'partial area',v:M.round(Ipartial,4),accent:1},{k:'as ε→0',v:converges?M.round(lim.total,4):'∞',accent:1}]);
-        let vt=converges?`<b style="color:${COL.calc2}">Converges</b> to ≈ ${M.round(lim.total,4)}.`:`<b style="color:${COL.coral}">Diverges.</b>`;
-        if(interior) vt+=` <span style="color:var(--ink-soft)">left ${lc?'→ '+M.round(lt,3):'<b style=color:'+COL.coral+'>diverges</b>'}, right ${rc?'→ '+M.round(rt,3):'<b style=color:'+COL.coral+'>diverges</b>'} — both must converge.</span>`;
-        verdict.innerHTML=vt; verdict.style.borderLeftColor=converges?COL.calc2:COL.coral;
+        stats.set([{k:'[a, b]',v:`[${M.round(a,2)}, ${M.round(b,2)}]`},{k:'discontinuity',v:`x = ${M.round(c,2)}${interior?' (interior)':''}`},{k:'partial area',v:M.round(Ipartial,4),accent:1},{k:'as ε→0',v:converges?M.round(lim.total,4):'Unresolved',accent:1}]);
+        let vt=converges?`<b style="color:${COL.calc2}">Numerical estimate</b> to ≈ ${M.round(lim.total,4)}.`:`<b style="color:${COL.coral}">Inconclusive.</b>`;
+        if(interior) vt+=` <span style="color:var(--ink-soft)">left ${lc?'→ '+M.round(lt,3):'<b style=color:'+COL.coral+'>unresolved</b>'}, right ${rc?'→ '+M.round(rt,3):'<b style=color:'+COL.coral+'>unresolved</b>'} — both must converge.</span>`;
+        verdict.innerHTML=vt+' Numerical behavior is not a proof.'; verdict.style.borderLeftColor=converges?COL.calc2:COL.coral;
         const ch=top.chart(); ch.setX(a-L*0.05,b+L*0.05); const xs=[]; for(let i=2;i<=118;i++){const x=a+L*i/120; if(Math.abs(x-c)>L*0.01)xs.push(x);} setYfrom(ch,f,xs);
         ch.clear(); ch.gridlines(niceTicks(ch.xmin,ch.xmax,6),niceTicks(ch.ymin,ch.ymax,5)); ch.axes();
         if(interior){ ch.shade(f,a,c-eps,hexA(COL.calc2,.22)); ch.shade(f,c+eps,b,hexA(COL.calc2,.22)); }
@@ -3119,17 +3130,22 @@ add({ id:'taylor-series', cat:'calc2', tag:'interactive', title:'Taylor Series B
     const center=UI.slider({label:'center a',min:-4,max:4,step:.25,value:0,fmt:v=>v.toFixed(2),oninput:render});
     const order=UI.slider({label:'polynomial degree n',min:0,max:12,value:3,fmt:v=>v,oninput:render});
     const stats=UI.statsBox(); const plot=UI.plotCard('f(x) vs. Taylor polynomial Tₙ(x)',360);
-    host.appendChild(UI.appGrid([fin,quick,center,order,stats,UI.note('Tₙ matches f and its first n derivatives at the center <b>a</b>; coefficients are f⁽ᵏ⁾(a)/k! (computed numerically here, so very high degrees get noisy). Raise the degree and watch the interval where Tₙ tracks f widen — up to the radius of convergence.')],[plot]));
+    const probe=UI.slider({label:'Offset x − a',min:-3,max:3,step:.05,value:1.5,oninput:render}),tol=UI.slider({label:'Accuracy · decimal places',min:1,max:8,value:3,oninput:render}),err=UI.plotCard('Signed error · f(x) − Tₙ(x)',195),report=UI.note('');
+    host.appendChild(UI.appGrid([fin,quick,center,order,probe,tol,stats],[report,plot,err]));
+    err.enableZoom(render);
     plot.enableZoom(render);
     function setF(s){ fin.set(s); fin.input.dispatchEvent(new Event('input')); render(); }
-    function nthDeriv(f,x,k,h=0.06){ if(k===0)return f(x);
-      let s=0; for(let i=0;i<=k;i++){ s+=(-1)**i*binom(k,i)*f(x+(k/2-i)*h); } return s/Math.pow(h,k); }
-    function binom(n,k){ return M.factorial(n)/(M.factorial(k)*M.factorial(n-k)); }
     function render(){
-      const f=fin.fn(); if(!f)return; const a=center.get(), n=order.get();
-      const co=[]; for(let k=0;k<=n;k++) co.push(nthDeriv(f,a,k)/M.factorial(k));
-      const T=x=>{ let s=0; for(let k=0;k<=n;k++)s+=co[k]*Math.pow(x-a,k); return s; };
-      const testX=a+1.5; stats.set([{k:'degree',v:n},{k:'center a',v:M.round(a,2)},{k:`f(${M.round(testX,1)})`,v:M.round(f(testX),4),accent:1},{k:`Tₙ(${M.round(testX,1)})`,v:M.round(T(testX),4),accent:1},{k:'error there',v:M.round(Math.abs(f(testX)-T(testX)),4)}]);
+      const f=fin.fn(); if(!f)return; const a=center.get(),n=order.get(),h=probe.get(),x=a+h,eps=10**(-tol.get()),src=fin.get().replace(/\s/g,'');
+      let co;
+      try{co=localPoly(src,a,12);if(!co.every(Number.isFinite)||!isFinite(f(a)))throw Error()}catch{
+        report.textContent='No reliable local expansion for this expression or center. Try a smooth preset in its domain.';stats.set([]);plot.chart().clear();err.chart().clear();return}
+      const evalP=(x,d)=>co.slice(0,d+1).reduceRight((v,b)=>v*(x-a)+b,0),T=x=>evalP(x,n);
+      let actual=f(x),delta=actual-T(x),needed=co.findIndex((_,j)=>Math.abs(actual-evalP(x,j))<eps),fac=Math.abs(h)**(n+1)/M.factorial(n+1);
+      let bound=['sin(x)','cos(x)'].includes(src)?fac:src==='exp(x)'?fac*Math.exp(Math.max(a,x)):src==='ln(1+x)'&&x>-1?fac*M.factorial(n)/(1+Math.min(x,a))**(n+1):src==='1/(1-x)'&&(x-1)*(a-1)>0?fac*M.factorial(n+1)/Math.min(Math.abs(1-x),Math.abs(1-a))**(n+2):null;
+      report.textContent='Coefficients computed by truncated power-series arithmetic. At the selected x, '+(bound===null?'no certified bound is provided for this function and interval.':'the Lagrange error bound is '+bound.toPrecision(5)+'.')+' The first matching degree uses observed pointwise error only. A Taylor polynomial may fail outside its convergence radius.';
+      const fnum=v=>isFinite(v)?+v.toPrecision(6):'Undefined';stats.set([['x',x],['f(x)',fnum(actual)],['Tₙ(x)',fnum(T(x))],['Absolute error',fnum(Math.abs(delta))],['First degree below '+eps,needed<0?'None ≤ 12':needed]].map(([k,v])=>({k,v})));
+      let E=t=>f(t)-T(t),span=Math.max(.2,Math.abs(h)*1.15),scale=Math.max(1e-6,...Array.from({length:101},(_,i)=>Math.abs(E(a-span+i*span/50))).filter(Number.isFinite)),ce=err.chart();ce.setX(a-span,a+span).setY(-scale*1.15,scale*1.15);ce.clear();ce.axes();ce.axisX(niceTicks(ce.xmin,ce.xmax));ce.axisY(niceTicks(ce.ymin,ce.ymax,4),v=>String(+v.toPrecision(3)));ce.curve(E,COL.coral);if(isFinite(delta))ce.dot(x,delta,COL.calc1);
       // auto y-range from f over a window around a (clamped)
       let ys=[]; for(let i=0;i<=80;i++){ const x=a-5+10*i/80,y=f(x); if(isFinite(y)&&Math.abs(y)<50)ys.push(y); }
       let ylo=ys.length?M.min(ys):-4, yhi=ys.length?M.max(ys):4; const pad=(yhi-ylo)*.2||1; ylo=Math.max(ylo-pad,-30); yhi=Math.min(yhi+pad,30);
@@ -3137,7 +3153,7 @@ add({ id:'taylor-series', cat:'calc2', tag:'interactive', title:'Taylor Series B
       ch.gridlines(niceTicks(ch.xmin,ch.xmax,6),niceTicks(ch.ymin,ch.ymax,5)); ch.axes(); ch.axisX(niceTicks(ch.xmin,ch.xmax,6)); ch.axisY(niceTicks(ch.ymin,ch.ymax,5));
       ch.curve(f,COL.calc1,2.6);
       ch.curve(T,COL.coral,2.4);
-      ch.dot(a,f(a),COL.calc2,5); ch.marker(a,'a',COL.calc2);
+      ch.vline(x,COL.coral,1,[4,4]);ch.dot(a,f(a),COL.calc2,5); ch.marker(a,'a',COL.calc2);
     }
     render();
   }
@@ -3146,7 +3162,7 @@ add({ id:'taylor-series', cat:'calc2', tag:'interactive', title:'Taylor Series B
 /* ----- 11. Series Convergence (Ch 11.2 – 11.6) ----- */
 add({ id:'series-convergence', cat:'calc2', tag:'explore', title:'Series & Convergence', diff:'inter', ch:'Ch 11.3',
   questions:['Do the partial sums settle toward a horizontal line (converge) or wander off?','If the terms aₙ don\u2019t shrink to 0, can the series ever converge?','When the ratio test gives L = 1, which other test settles the question?'],
-  blurb:'Type any term aₙ and the tool runs the nth-term, ratio, root, and alternating tests, then shows partial sums and terms.',
+  blurb:'Explore partial sums and sampled ratios. Recognized series include theorem-based conclusions.',
   build(host){
     const fin=makeFnInput('term  aₙ  (n ≥ 1)','1/n^2',['n'],()=>render(),'use n; e.g. 1/n, (-1)^n/n, n/2^n, 1/sqrt(n)');
     const quick=UI.buttons([
@@ -3157,40 +3173,19 @@ add({ id:'series-convergence', cat:'calc2', tag:'explore', title:'Series & Conve
     const stats=UI.statsBox(); const verdict=UI.note('');
     const plot=UI.plotCard('Partial sums  Sₙ = Σ aₖ',260);
     const termPlot=UI.plotCard('Terms aₙ (do they shrink to 0?)',150);
-    host.appendChild(UI.appGrid([fin,quick,N,stats,verdict,UI.note('Tests run automatically: <b>nth-term</b> (if aₙ ↛ 0 it diverges), <b>ratio</b> L = lim|aₙ₊₁/aₙ|, <b>root</b> lim|aₙ|^{1/n}, and the <b>alternating series test</b>. The empirical tail of Σ|aₙ| distinguishes absolute from conditional convergence.')],[plot,termPlot]));
+    host.appendChild(UI.appGrid([fin,quick,N,stats,verdict,UI.note('The sampled ratio and root are numerical evidence only. A limit of 1 makes those tests inconclusive. Each preset includes a mathematical justification.')],[plot,termPlot]));
     plot.enableZoom(render); termPlot.enableZoom(render);
     function setA(s){ fin.set(s); fin.input.dispatchEvent(new Event('input')); render(); }
     function analyze(a){
-      // term-limit behavior probed at very large n
-      const aInf=a(1e6), aInf2=a(2e6);
-      const termsToZero = isFinite(aInf)&&isFinite(aInf2)&&Math.abs(aInf)<1e-2;
-      // ratio & root at large n (geometric mean of a few)
-      let L=NaN,Lr=NaN; const rs=[],rr=[]; for(const k of [300,800,1500,3000]){ const r=Math.abs(a(k+1)/a(k)); if(isFinite(r))rs.push(r); const rt=Math.pow(Math.abs(a(k)),1/k); if(isFinite(rt))rr.push(rt); }
-      if(rs.length)L=rs.reduce((s,x)=>s+x,0)/rs.length; if(rr.length)Lr=rr.reduce((s,x)=>s+x,0)/rr.length;
-      const rmin=rs.length?Math.min(...rs):0, rmax=rs.length?Math.max(...rs):Infinity;
-      const ratioOK = rs.length>=3 && rmin>1e-9 && rmax/rmin<2.5; // unreliable when terms aren't ~monotonic (e.g. cos n)
-      // empirical scan over finite terms (skip blow-ups like ln(1)=0)
-      let Sabs=0,Sabs1500=0,signsAlt=true,prevSign=null,decreasing=true,prevAbs=Infinity,flips=0,seen=0,lastFiniteAbs=NaN;
-      for(let k=1;k<=6000;k++){ const t=a(k); if(!isFinite(t))continue; seen++; Sabs+=Math.abs(t); if(k<=1500)Sabs1500=Sabs;
-        const sg=Math.sign(t); if(sg!==0){ if(prevSign!==null){ if(sg===prevSign)signsAlt=false; else flips++; } prevSign=sg; }
-        if(Math.abs(t)>prevAbs+1e-12) decreasing=false; prevAbs=Math.abs(t); lastFiniteAbs=Math.abs(t); }
-      const tailGrowth = Sabs - Sabs1500;                 // how much Σ|aₙ| still grows in [1500,6000]
-      const absConv = isFinite(Sabs) && lastFiniteAbs<1e-3 && tailGrowth<0.05;
-      const alt = signsAlt && flips>10;
-      let res,why,cls;
-      if(!termsToZero){ res='Diverges'; why='nth-term (divergence) test: aₙ does not approach 0.'; cls=COL.coral; }
-      else if(ratioOK && L<0.97){ res='Converges (absolutely)'; why=`ratio test: L ≈ ${M.round(L,3)} < 1.`; cls=COL.calc2; }
-      else if(ratioOK && L>1.03){ res='Diverges'; why=`ratio test: L ≈ ${M.round(L,3)} > 1.`; cls=COL.coral; }
-      else if(absConv){ res='Converges (absolutely)'; why='Σ|aₙ| levels off — its tail stops growing.'; cls=COL.calc2; }
-      else if(alt && decreasing){ res='Converges (conditionally)'; why='alternating series test: terms alternate and |aₙ| ↓ 0, but Σ|aₙ| diverges.'; cls=COL.amber; }
-      else { res='Diverges'; why='terms → 0 but too slowly: Σ|aₙ| keeps growing (e.g. a p-series with p ≤ 1, or by the integral/comparison test).'; cls=COL.coral; }
-      return {L,Lr,lastTerm:lastFiniteAbs,res,why,cls,Sabs:isFinite(Sabs)?Sabs:NaN};
+      const [res,why]=seriesRule(fin.get()),v=a(300),L=Math.abs(a(301)/v),Lr=Math.abs(v)**(1/300);
+      return {res,why,L,Lr,cls:res==='Inconclusive'?COL.amber:res==='Divergent'?COL.coral:COL.calc2}
     }
     function render(){
       const a=fin.fn(); if(!a)return; const n=N.get();
       const partial=[],terms=[]; let s=0; for(let k=1;k<=n;k++){ const t=a(k); terms.push(t); s+=t; partial.push(s); }
+      if(!terms.every(Number.isFinite)||!partial.every(Number.isFinite)){verdict.textContent='Undefined term or numerical overflow. Check the index and formula.';stats.set([]);plot.chart().clear();termPlot.chart().clear();return}
       const A=analyze(a);
-      stats.set([{k:'terms shown',v:n},{k:'Sₙ',v:M.round(partial[n-1],5),accent:1},{k:'aₙ (n='+n+')',v:M.round(a(n),6)},{k:'ratio L',v:isFinite(A.L)?M.round(A.L,3):'—',accent:1},{k:'root test',v:isFinite(A.Lr)?M.round(A.Lr,3):'—'}]);
+      stats.set([{k:'terms shown',v:n},{k:'Sₙ',v:M.round(partial[n-1],5),accent:1},{k:'aₙ (n='+n+')',v:M.round(a(n),6)},{k:'ratio at 300',v:isFinite(A.L)?M.round(A.L,3):'—',accent:1},{k:'root at 300',v:isFinite(A.Lr)?M.round(A.Lr,3):'—'}]);
       verdict.innerHTML=`<b style="color:${A.cls}">${A.res}.</b> ${A.why}`; verdict.style.borderLeftColor=A.cls;
       // partial sums plot
       const ch=plot.chart(); ch.setX(0,n+1);
@@ -3199,7 +3194,7 @@ add({ id:'series-convergence', cat:'calc2', tag:'explore', title:'Series & Conve
       const xs=partial.map((_,i)=>i+1);
       ch.pline(xs.map(x=>ch.X(x)),partial.map(y=>ch.Y(y)),COL.calc2,2.2);
       ch.points(xs,partial,hexA(COL.calc1,.7),2.5);
-      if(A.res.startsWith('Converges')){ ch.line(0,partial[n-1],n+1,partial[n-1],hexA(COL.coral,.6),1.5,[5,4]); }
+      if(A.res.includes('convergent')){ ch.line(0,partial[n-1],n+1,partial[n-1],hexA(COL.coral,.6),1.5,[5,4]); }
       // terms plot (stems)
       const ct=termPlot.chart(); ct.setX(0,n+1);
       let tlo=Math.min(0,M.min(terms)),thi=Math.max(0,M.max(terms)); if(!isFinite(tlo))tlo=-1; if(!isFinite(thi))thi=1; let tp=(thi-tlo)*.15||.5; ct.setY(tlo-tp,thi+tp); ct.clear();
@@ -3216,21 +3211,26 @@ add({ id:'polar-curves', cat:'calc2', tag:'explore', title:'Polar Curve Explorer
   blurb:'Trace r = f(θ) in the plane — roses, cardioids, spirals — and compute the enclosed area.',
   build(host){
     const fin=makeFnInput('r(θ)','2*cos(3*t)',['t'],()=>render(),'use t for θ; e.g. 1+sin(t), 2*cos(3*t), t/2');
-    const range=UI.text({label:'θ from … to … (×π)',value:'0, 2',hint:'in multiples of π, e.g. 0, 2',onchange:render});
+    const range=UI.text({label:'θ from … to … (×π)',value:'0, 1',hint:'in multiples of π, e.g. 0, 2',onchange:render});
     const trace=UI.slider({label:'trace up to θ',min:0,max:100,value:100,fmt:v=>v+'%',oninput:render});
     const stats=UI.statsBox(); const plot=UI.plotCard('Polar curve r = f(θ)',380);
-    host.appendChild(UI.appGrid([fin,range,trace,stats,UI.note('Each θ gives a radius r; the point sits at (r cosθ, r sinθ). The <b>enclosed area</b> swept is ½∫r² dθ. Try r = 1 + cos(t) for a cardioid, or r = 2cos(3t) for a three-petal rose.')],[plot]));
+    const region=UI.select({label:'Swept area',options:['Custom','One rose petal','Three petals','Cardioid','Inner loop','Between circles','Common area'].map((label,value)=>({label,value})),value:0,onchange:render});
+    const sectors=UI.slider({label:'Sector count',min:2,max:120,value:24,oninput:render});
+    host.appendChild(UI.appGrid([region,fin,range,trace,sectors,stats,UI.note('Area = ½∫(R² − r²) dθ. Custom curves count repeated sweeps with multiplicity. Between: radii 1 and 2. Common: r = 1 and r = 2 cos θ.')],[plot]));
     plot.enableZoom(render);
     function render(){
-      const f=fin.fn(); if(!f)return; const parts=parseAB(range.get()); if(!parts)return; let[t0,t1]=parts; t0*=Math.PI; t1*=Math.PI;
+      let m=+region.get(),f=[fin.fn(),t=>2*Math.cos(3*t),t=>2*Math.cos(3*t),t=>1+Math.cos(t),t=>1+2*Math.cos(t),t=>2,t=>Math.min(1,2*Math.cos(t))][m],ab=[parseAB(range.get()),[-1/6,1/6],[0,1],[0,2],[2/3,4/3],[0,2],[-.5,.5]][m];fin.hidden=range.hidden=!!m;if(!f||!ab)return;
+      let [t0,t1]=ab.map(x=>Math.PI*x).sort((a,b)=>a-b),inner=m===5?1:0;
       const frac=trace.get()/100; const tEnd=t0+(t1-t0)*frac;
-      const area=0.5*M.integrate(t=>{ const r=f(t); return r*r; },t0,t1,1000);
+      const area=0.5*M.integrate(t=>{ const r=f(t); return r*r-inner**2; },t0,t1,1200);
       const xs=[],ys=[]; let rmax=0; const Mn=600;
       for(let i=0;i<=Mn;i++){ const t=t0+(t1-t0)*i/Mn; const r=f(t); if(!isFinite(r))continue; rmax=Math.max(rmax,Math.abs(r)); }
       rmax=rmax||1; const lim=rmax*1.15;
-      stats.set([{k:'θ end',v:M.round(tEnd,2)},{k:'r at θ_end',v:M.round(f(tEnd),3),accent:1},{k:'max |r|',v:M.round(rmax,3)},{k:'½∫r²dθ (full)',v:M.round(area,4),accent:1}]);
-      const ch=plot.chart({m:{t:14,r:14,b:14,l:14}}); ch.setX(-lim,lim).setY(-lim,lim); ch.clear();
+      stats.set([{k:'Swept so far',v:M.round(M.integrate(t=>(f(t)**2-inner**2)/2,t0,tEnd,600),4)},{k:'θ end',v:M.round(tEnd,2)},{k:'r at θ_end',v:M.round(f(tEnd),3),accent:1},{k:'max |r|',v:M.round(rmax,3)},{k:'½∫r²dθ (full)',v:M.round(area,4),accent:1}]);
+      const ch=plot.chart({m:{t:14,r:14,b:14,l:14}}); const aratio=(ch.px1-ch.px0)/(ch.py0-ch.py1);ch.setX(-lim*Math.max(1,aratio),lim*Math.max(1,aratio)).setY(-lim*Math.max(1,1/aratio),lim*Math.max(1,1/aratio)); ch.clear();
       ch.gridlines(niceTicks(-lim,lim,6),niceTicks(-lim,lim,6)); ch.axes();
+      const count=sectors.get(),step=(tEnd-t0)/count;
+      for(let i=0;i<count;i++){let ctx=ch.ctx,u=t0+i*step;ctx.beginPath();for(let j=0;j<=20;j++){let t=u+step*j/20;ctx.lineTo(ch.X(f(t)*Math.cos(t)),ch.Y(f(t)*Math.sin(t)))}for(let j=20;j>=0;j--){let t=u+step*j/20;ctx.lineTo(ch.X(inner*Math.cos(t)),ch.Y(inner*Math.sin(t)))}ctx.closePath();ctx.fillStyle=hexA(COL.calc2,.19);ctx.strokeStyle=hexA(COL.calc2,.43);ctx.fill();ctx.stroke()}
       // traced part
       const tx=[],ty=[]; const steps=Math.max(2,Math.round(Mn*frac));
       for(let i=0;i<=steps;i++){ const t=t0+(tEnd-t0)*i/steps; const r=f(t); if(!isFinite(r))continue; tx.push(ch.X(r*Math.cos(t))); ty.push(ch.Y(r*Math.sin(t))); }
@@ -4061,6 +4061,337 @@ add({ id:'practice-quiz-calc3', cat:'calc3', tag:'test yourself', title:'Practic
 });
 
 /* --------------------- (4) CATALOG RENDERING ------------------------ */
+
+/* Local polynomial arithmetic: coefficient k represents f^(k)(a)/k!. */
+function localPoly(src,a,n){
+ const seq=f=>Array.from({length:n+1},(_,i)=>f(i)),K=x=>seq(i=>i?0:x),sum=(n,f)=>{let v=0;for(let j=0;j<=n;j++)v+=f(j);return v},mul=(x,y)=>seq(i=>sum(i,j=>x[j]*y[i-j])),add=(x,y,m=1)=>seq(i=>x[i]+m*y[i]),inv=x=>{if(!x[0])throw Error();let v=[1/x[0]];for(let i=1;i<=n;i++)v[i]=-sum(i-1,j=>v[j]*x[i-j])/x[0];return v},der=x=>seq(i=>(i+1)*(x[i+1]||0)),prim=(x,c)=>seq(i=>i?x[i-1]/i:c),ln=x=>prim(mul(der(x),inv(x)),Math.log(x[0])),ex=x=>{let y=[Math.exp(x[0])];for(let i=1;i<=n;i++)y[i]=sum(i-1,j=>(i-j)*x[i-j]*y[j])/i;return y};
+ function evalTree(t){
+ if(t.k==='v')return seq(i=>i===0?a:i===1?1:0);if(t.k==='n')return K(t.v);
+ let x=evalTree(t.a),y=t.b&&evalTree(t.b);
+ switch(t.k){case 'neg':return x.map(v=>-v);case '+':return add(x,y);case '-':return add(x,y,-1);case '*':return mul(x,y);case '/':return mul(x,inv(y));
+ case '^':if(Number.isInteger(y[0])&&Math.abs(y[0])<=100&&y.slice(1).every(v=>v===0)){let z=K(1);for(let j=0;j<Math.abs(y[0]);j++)z=mul(z,x);return y[0]<0?inv(z):z}return ex(mul(y,ln(x)))}
+ switch(t.n){case 'ln':case 'log':return ln(x);case 'exp':return ex(x);case 'sqrt':return ex(ln(x).map(v=>v/2));case 'atan':return prim(mul(der(x),inv(add(K(1),mul(x,x)))),Math.atan(x[0]));
+ case 'sin':case 'cos':case 'tan':let s=[Math.sin(x[0])],c=[Math.cos(x[0])];for(let i=1;i<=n;i++){s[i]=sum(i-1,j=>(i-j)*x[i-j]*c[j])/i;c[i]=-sum(i-1,j=>(i-j)*x[i-j]*s[j])/i}return t.n==='sin'?s:t.n==='cos'?c:mul(s,inv(c))}
+ throw Error()
+ }
+ let v=evalTree(Sym.parse(preprocessMath(src)));if(!v.every(Number.isFinite))throw Error();return v
+}
+function shellUnion(f,a,b,k){
+ let lo=Math.max(0,a-k,k-b),hi=Math.max(Math.abs(k-a),Math.abs(b-k)),mid=Math.min(hi,Math.max(lo,Math.min(k-a,b-k)));
+ let sum=0;for(let [u,v] of [[lo,mid],[mid,hi]])if(v>u){let h=(v-u)/1600;for(let j=0;j<1600;j++){let r=u+(j+.5)*h,y=[0];if(k-r>=a&&k-r<=b)y.push(f(k-r));if(k+r>=a&&k+r<=b)y.push(f(k+r));sum+=2*Math.PI*r*h*(Math.max(...y)-Math.min(...y))}}
+ return sum
+}
+function seriesRule(src){
+ let t=src.trim().replace(/\s/g,''),p=t.match(/^(?:(-?(?:\d+\.?\d*|\.\d+))\*?)\/n(?:\^(\d+(?:\.\d+)?))?$/);
+ if(p&&Number.isFinite(+p[1])){let k=+(p[2]||1);if(+p[1]===0)return ['Absolutely convergent','Zero series.'];return [k>1?'Absolutely convergent':'Divergent','p-series with p = '+k+'. A nonzero constant factor does not change convergence.']}
+ return ({'1/sqrt(n)':['Divergent','p = 1/2 in the p-series test.'],'1/2^n':['Absolutely convergent','Geometric ratio 1/2.'],'n/2^n':['Absolutely convergent','The ratio tends to 1/2.'],'(-1)^n/n':['Conditionally convergent','Alternating terms decrease in magnitude to zero. The absolute series is harmonic.']})[t]||['Inconclusive','Finite samples cannot establish convergence. Use a test on the formula.']
+}
+(()=>{
+const {abs,min,max,sqrt,exp,log,sin,cos,atan2,hypot,PI,round}=Math,T=2*PI,B=COL.calc1,G=COL.calc2,V=COL.calc3,R=COL.coral,O=COL.optim,K=COL.faint;
+const arr=(n,f)=>Array.from({length:n},(_,i)=>f(i)),seq=(a,b,n,f)=>arr(n+1,i=>f(a+(b-a)*i/n)),fmt=x=>typeof x==='number'?(!Number.isFinite(x)?'Undefined':abs(x)>1e5||abs(x)>0&&abs(x)<.0001?x.toExponential(3):+x.toFixed(4)):x;
+const plus=(x,y,q=1)=>x.map((v,i)=>v+q*y[i]),times=(x,k)=>x.map(v=>v*k),dot=(x,y)=>x.reduce((r,v,i)=>r+v*y[i],0),cross=([a,b,c],[x,y,z])=>[b*z-c*y,c*x-a*z,a*y-b*x],unit=x=>times(x,1/hypot(...x)),vec=x=>'('+x.map(fmt).join(', ')+')';
+function path(c,pts,col=B,w=2,fill=null){let p=c.ctx;p.beginPath();for(let [x,y] of pts)p.lineTo(c.X(x),c.Y(y));if(fill){p.closePath();p.fillStyle=hexA(fill,.22);p.fill()}p.strokeStyle=col;p.lineWidth=w;p.stroke()}
+function textAt(c,x,y,msg,col=COL.ink){let p=c.ctx;p.fillStyle=col;p.font='600 12px sans-serif';p.textAlign='center';p.textBaseline='middle';p.fillText(msg,c.X(x),c.Y(y))}
+function scene(card,angle,tilt,scale){
+ let c=card.chart(),p=c.ctx,q=min(c.W,c.H)*.44/scale,project=([x,y,z])=>{let d=x*sin(angle)+y*cos(angle);return [c.W/2+q*(x*cos(angle)-y*sin(angle)),c.H/2-q*(z*cos(tilt)-d*sin(tilt)),d*cos(tilt)+z*sin(tilt)]};
+ function line(pts,col=B,w=2,fill=null,opacity=.2){p.beginPath();for(let a of pts){let [x,y]=project(a);p.lineTo(x,y)}if(fill){p.closePath();p.fillStyle=hexA(fill,opacity);p.fill()}p.strokeStyle=col;p.lineWidth=w;p.stroke()}
+ function point(v,col=R,label=''){let [x,y]=project(v);p.beginPath();p.arc(x,y,4,0,T);p.fillStyle=col;p.fill();if(label){p.font='bold 12px sans-serif';p.textAlign='left';p.fillText(label,x+6,y-6)}}
+ function arrow(x,y,col,label=''){line([x,y],col,2.4);let [a,b]=project(x),[u,v]=project(y),t=atan2(v-b,u-a);p.beginPath();p.moveTo(u,v);for(let j of [-.4,.4])p.lineTo(u-10*cos(t+j),v-10*sin(t+j));p.fillStyle=col;p.fill();if(label)point(y,col,label)}
+ function mesh(f,n=16,col=G){let cells=[];for(let i=0;i<n;i++)for(let j=0;j<n;j++){let a=[[i,j],[i+1,j],[i+1,j+1],[i,j+1]].map(([r,s])=>f(r/n,s/n));cells.push([project(a[0])[2],a])}cells.sort((a,b)=>a[0]-b[0]);for(let [,a] of cells)line(a,hexA(col,.46),.7,col,.16)}
+ for(let j=0;j<3;j++){let a=[0,0,0];a[j]=scale*.89;line([times(a,-1),a],K,1);point(a,K,'xyz'[j])}
+ return {line,point,arrow,mesh}
+}
+const slider=(k,l,a,b,v,d=.1)=>[k,l,a,b,d,v],mode=(l,options)=>['m',l,options],time=(k='t',l='Time t',max=6)=>slider(k,l,0,max,max/3,.01);
+let course=1;
+function lab(id,title,blurb,question,fields,cards,setup,play='',is3=false){
+ const cat='calc'+course,controls=[...fields];if(is3)controls.push(slider('yaw','Rotate view',-3.15,3.15,-.68,.01),slider('pitch','Tilt view',-1.45,1.45,.52,.01));
+ add({id,cat,title,blurb,tag:'interactive',diff:course===3?'adv':'inter',ch:'Visual lab',questions:[question],build(host){
+ let s={},u={},acts=[],plots=cards.map(t=>UI.plotCard(...(Array.isArray(t)?t:[t,213]))),stats=UI.statsBox(),note=UI.note(''),ex=document.createElement('details'),sol=UI.note(''),speed,req=0,btn,draw;
+ ex.className='clsteps';let summary=document.createElement('summary');summary.textContent='Guided solution';ex.append(summary,sol);
+ function read(){for(let k in u)s[k]=u[k].fn?u[k].fn():+u[k].get()}
+ function stop(){cancelAnimationFrame(req);req=0;if(btn)btn.textContent='▶ Play'}
+ function render(){read();draw()}
+ function update(){stop();render()}
+ function set(k,v){u[k].set(v);read()}
+ for(let [k,label,a,b,step,v] of controls){
+ let w=['origin','direction','normal'].includes(k)?UI.text({label,value:a,onchange:update}):Array.isArray(a)?UI.select({label,options:a.map((label,value)=>({label,value})),value:b||0,onchange:update}):typeof a==='string'?makeFnInput(label,a,['t'],update):UI.slider({label,min:a,max:b,step,value:v,oninput:update,fmt:fmt});
+ w.querySelector('input,select').setAttribute('aria-label',label);u[k]=w}
+ function action(label,f){acts.push({label,onclick:()=>{stop();f();render()}})}
+ function show(...rows){stats.set(rows.map(([k,x],i)=>({k,v:fmt(x),accent:i===0})))}
+ function explain(msg,...steps){note.innerHTML=msg;ex.hidden=!steps.length;sol.innerHTML='<ol>'+steps.map(x=>'<li>'+x+'</li>').join('')+'</ol>'}
+ function visible(keys){for(let k in u)u[k].style.display=keys.split(' ').includes(k)||['yaw','pitch'].includes(k)?'':'none'}
+ function plane(i,l,r,b,t,equal=false){
+ let c=plots[i].chart();if(equal){let f=(c.px1-c.px0)/(c.py0-c.py1),extra=((t-b)*f-(r-l))/2;if(extra>0){l-=extra;r+=extra}else{b+=extra/f;t-=extra/f}}
+ c.setX(l,r).setY(b,t);let X=niceTicks(c.xmin,c.xmax,6),Y=niceTicks(c.ymin,c.ymax,4),label=x=>String(fmt(x));c.clear();c.gridlines(X,Y);c.axes();c.axisX(X,label);c.axisY(Y,label);let p=c.ctx;p.save();p.beginPath();p.rect(c.px0,c.py1,c.px1-c.px0,c.py0-c.py1);p.clip();return c
+ }
+ function graph(i,l,r,fs,x,domain){let ys=[0];for(let [f] of fs)ys.push(...seq(l,r,240,f).filter(Number.isFinite));let lo=min(...ys),hi=max(...ys),pad=(hi-lo||1)*.12;
+ let c=plane(i,l,r,...(domain||[lo-pad,hi+pad]));if(x!=null)c.vline(x,K,1.5,[4,4]);for(let [f,col=B] of fs){c.curve(f,col,2.3);if(x!=null&&isFinite(f(x)))c.dot(x,f(x),col,4)}return c}
+ function view(i,scale){return scene(plots[i],s.yaw,s.pitch,scale)}
+ if(play){let [,,,end,,]=controls.find(r=>r[0]===play),start=controls.find(r=>r[0]===play)[2];
+ speed=UI.slider({label:'Playback speed',min:.25,max:2,step:.25,value:1,fmt:x=>x+'×',oninput:()=>{}});
+ acts.push({label:'▶ Play',primary:true,ref:b=>btn=b,onclick:()=>{if(req)return stop();let v=s[play];if(v>=end)v=start;btn.textContent='Ⅱ Pause';let last=performance.now();
+ function tick(t){if(!host.isConnected||viewEl.style.display==='none')return stop();if(t-last>=30){v=min(end,v+(t-last)*(end-start)*speed.get()/11000);last=t;set(play,v);render()}if(v>=end)return stop();req=requestAnimationFrame(tick)}req=requestAnimationFrame(tick)}})}
+ read();draw=setup({s,u,plots,show,explain,action,set,visible,plane,graph,view,update});
+ action('Reset',()=>{for(let [k,l,a,b,d,v] of controls){if(typeof a==='string'){u[k].set(a);u[k].input.dispatchEvent(new Event('input'))}else set(k,Array.isArray(a)?b||0:v)}
+ if(speed)speed.set(1);for(let p of plots)if(p.canvas._zoomOn)p.canvas._zoom={k:1,ox:0,oy:0};ex.open=false});
+ let grid=UI.appGrid([...Object.values(u),...(speed?[speed]:[]),UI.buttons(acts)],[stats,note,...plots,ex]);grid.classList.add('clstudio');host.appendChild(grid);
+ plots.forEach((p,i)=>{if(is3&&(i===0||id==='coordinates')){let cv=p.canvas,last;cv.style.touchAction='none';cv.style.cursor='grab';cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);last=[e.clientX,e.clientY]};cv.onlostpointercapture=()=>last=null;cv.onpointermove=e=>{if(last){set('yaw',s.yaw+(e.clientX-last[0])*.012);set('pitch',s.pitch+(e.clientY-last[1])*.012);last=[e.clientX,e.clientY];render()}}}else if(!(id==='work-path'&&i===0))p.enableZoom(render)});
+ render();if(window.ResizeObserver){let width=grid.clientWidth;let ro=new ResizeObserver(()=>{if(!grid.isConnected)return ro.disconnect();if(width!==grid.clientWidth){width=grid.clientWidth;render()}});ro.observe(grid)}
+ }})
+}
+
+
+lab('related','Related Rates Lab','Slide a ladder, fill a tank, inflate a sphere or drain a cylinder. Link each geometry to its rate.','Which quantities change even when the input rate stays constant?',[mode('Model',['Sliding ladder','Conical tank','Balloon','Draining cylinder']),slider('L','Length or height L',6,16,10),slider('v','Input rate',.5,4,2),slider('r','Progress (%)',1,99,50,1),['tri','Similar triangles',['Show','Hide']]],[['Geometry · current state',285],'Size versus time','Rate versus time'],({s,plane,graph,show,explain,visible,plots})=>()=>{
+ let {m,L,v,r}=s,F=r/100,end=[L,PI*L**3/12,4*PI*L**3/3,PI*L**3/4][m]/v,t=end*F,h=x=>[sqrt(max(0,L*L-(v*x)**2)),Math.cbrt(12*v*x/PI),Math.cbrt(3*v*x/(4*PI)),L-4*v*x/(PI*L*L)][m],d=x=>[-v*v*x/h(x),4*v/(PI*h(x)**2),v/(4*PI*h(x)**2),-4*v/(PI*L*L)][m],y=h(t);
+ visible(m===1?'m L v r tri':'m L v r');let c=plane(0,m?-L*1.15:-1,L*1.15,m===2?-L*1.15:-1,L*1.15,true);
+ if(!m){path(c,[[0,y],[v*t,0],[0,0]],B,3,B);c.arrow(v*t,0,v*t+v,0,O);c.arrow(0,y,0,y+d(t)*.3,R);textAt(c,v*t/2,y/2+1,'L = '+L)}
+ else if(m===2)path(c,seq(0,T,90,a=>[y*cos(a),y*sin(a)]),B,2,B);
+ else{let b=m===1?0:L/2,a=m===1?y/2:b;path(c,[[-L/2,L],[-b,0],[b,0],[L/2,L]],K);path(c,[[-a,y],[-b,0],[b,0],[a,y]],G,2,G);if(m===1&&!s.tri){path(c,[[0,0],[0,L],[L/2,L]],O);path(c,[[0,0],[0,y],[a,y]],R);textAt(c,-L*.55,L*.75,'r/h = 1/2')}}
+ let lo=end*.01,hi=end*.99;graph(1,lo,hi,m?[[h,B]]:[[h,B],[x=>v*x,G]],t);graph(2,lo,hi,m?[[d,R]]:[[d,R],[()=>v,G]],t);
+ show(['Time',t],[m===2?'Radius':'Height',y],['Rate',d(t)],[m?'Volume':'Foot x',m===3?v*(end-t):v*t]);
+ explain(['Blue: height y. Teal: foot x. Red: dy/dt. Input v = dx/dt.','Constant inflow v. The full tank has radius L/2.','The volume grows at rate v up to radius L.','The cylinder starts full with radius L/2. Outflow is v.'][m],
+ ['x² + y² = L²','r = h/2, so V = πh³/12','V = 4πr³/3','V = πL²h/4'][m],['2xx′ + 2yy′ = 0','v = πh²h′/4','v = 4πr²r′','−v = πL²h′/4'][m],'The current signed rate is '+fmt(d(t))+'.')
+},'r')
+lab('radar','Radar & Relative Motion','Track an overflight, a crossing pair of vehicles or two aircraft at different altitudes.','When can range stop changing while both objects are moving?',[mode('Scenario',['Radar station','Crossing vehicles','Two aircraft']),slider('v','Horizontal speed',1,5,2),slider('h','Altitude gap',1,6,3),time('t','Time',10)],['Side view or ground tracks','Range (blue) and range rate (orange)'],({s,plane,graph,show,explain})=>()=>{
+ let {m,v,h,t}=s,x=u=>v*(u-5),y=u=>m===1?u-3:m===2?h+.5*u:h,r=u=>hypot(x(u),y(u)),d=u=>(v*x(u)+[0,1,.5][m]*y(u))/r(u);
+ let c=plane(0,-5*v,5*v,-8,12,true),A=[x(t),m===1?0:y(t)],D=[0,m===1?-y(t):0];c.line(...A,...D,G,2);c.dot(...A,B,6);c.dot(...D,O,6);c.arrow(...A,A[0]+v,A[1]+(m===2?.5:0),B);
+ graph(1,0,10,[[r,B],[d,O]],t);show(['Range',r(t)],['Range rate',d(t)],...(!m?[['Elevation (rad)',atan2(h,abs(x(t)))],['Angle rate',t===5?'Corner':-Math.sign(x(t))*h*v/r(t)**2]]:[]));
+ explain('Distances and speeds use consistent model units. The signed horizontal separation is v(t − 5).','Write s² = x² + y² for the separation vector.','Differentiate to get s′ = (xx′ + yy′)/s.','At closest approach the separation is perpendicular to relative velocity.')
+},'t')
+lab('shadow','Shadows & Searchlights','Explore similar triangles and angular speed with a moving person or a rotating beam.','Does a constant rotation rate imply constant spot speed?',[mode('Model',['Street lamp','Searchlight']),slider('t','Time',0,5,2,.01),slider('v','Walking speed',.5,2,1)],['Light geometry','Tip position and speed'],({s,plane,graph,show,explain,visible})=>()=>{
+ let {m,t,v}=s;visible(m?'m t':'m t v');let f=u=>m?5*Math.tan(.24*u):1.5*v*u,d=u=>m?1.2/cos(.24*u)**2:1.5*v,c=plane(0,-1,16,-1,8,true);
+ c.line(0,0,0,m?5:6,B,4);c.line(0,m?5:6,f(t),0,O,3);c.dot(f(t),0,R);if(!m)c.line(t*v,0,t*v,2,G,4);
+ graph(1,0,5,[[f,B],[d,O]],t);show(['Tip position',f(t)],['Tip speed',d(t)],[m?'Beam angle':'Shadow length',m?.24*t:.5*v*t]);explain(m?'Light is 5 units from a wall. Angular speed is 0.24 rad/s.':'Lamp height 6, person height 2. Blue is tip position and orange is speed.',m?'x = 5 tan(0.24t)':'6/(x + s) = 2/s',m?'x′ = 1.2 sec²(0.24t)':'s = x/2, so the tip moves at 1.5x′.')
+},'t')
+lab('optimize','Optimization Studio','Fold a box, size a can, fence a field or tune a simplified flight model.','Which critical points satisfy the physical constraints?',[mode('Design',['Open-top box','Closed can','Rectangle','Fuel per hour','Cruise range','Travel time','Storage cylinder','Closest approach']),slider('u','Design variable (% of range)',0,100,30,.001),slider('fold','Fold box (degrees)',0,90,90,1)],[['Design · drag to rotate',285],'Objective · red optimum','Derivative · zero at an interior optimum'],({s,view,graph,show,explain,action,set,visible})=>{
+ function model(){return [
+ [0,10,x=>x*(30-2*x)*(20-2*x),x=>600-200*x+12*x*x,(25-5*sqrt(7))/3,'Cut x from each corner of a 30 × 20 sheet. V = x(30 − 2x)(20 − 2x).','Reject the larger derivative root because x cannot exceed 10. Endpoints are flat.'],
+ [.6,4,r=>2*PI*r*r+100/r,r=>4*PI*r-100/r**2,Math.cbrt(25/PI),'Fixed volume 50. Minimize S = 2πr² + 100/r.','At the minimum h = 2r.'],
+ [0,20,x=>x*(20-x),x=>20-2*x,10,'Perimeter 40. A = x(20 − x).','The maximum is a square.'],
+ [1,6,x=>x*x+16/x,x=>2*x-16/x**2,2,'Fuel rate F = v² + 16/v.','Solve 2v³ = 16.'],
+ [1,6,x=>100*x*x/(x**3+16),x=>100*x*(32-x**3)/(x**3+16)**2,Math.cbrt(32),'Range = 100v/F(v). Compare with minimum fuel per hour.','Maximizing distance per unit fuel gives v³ = 32.'],
+ [0,10,x=>hypot(x,3)/3+hypot(10-x,4)/4,x=>x/(3*hypot(x,3))+(x-10)/(4*hypot(10-x,4)),0,'Two speed zones. Minimize √(x²+9)/3 + √((10−x)²+16)/4.','Find the unique zero numerically.'],
+ [1,6,r=>2*PI*r*r+400/r,r=>4*PI*r-400/r**2,Math.cbrt(100/PI),'Closed container of volume 200. Minimize 2πr² + 400/r.','The optimum has h = 2r.'],
+ [0,10,t=>hypot(2*t-10,t-2),t=>(5*t-22)/hypot(2*t-10,t-2),4.4,'Minimize the distance between (2t,0) and (10,t−2).','Minimize the squared distance. Its derivative is 10t − 44.']][s.m]}
+ function opt(){let [l,r,f,d,a]=model();if(s.m!==5)return a;for(let i=0;i<45;i++){let x=(l+r)/2;if(d(x)>0)r=x;else l=x}return(l+r)/2}
+ action('Find optimum',()=>{let [l,r]=model();set('u',100*(opt()-l)/(r-l))});action('Flat / folded',()=>set('fold',s.fold?0:90));
+ return()=>{let {m,u,fold}=s,[l,r,f,d,a,msg,why]=model(),x=l+(r-l)*u/100,best=opt();visible('m u'+(!m?' fold':''));let v=view(0,m===0?21:m===2?15:m===1||m===6?max(7,(m===1?50:200)/(PI*x*x)*1.12):13);
+ if(!m||m===2){let a=m?x/2:15-x,b=m?(20-x)/2:10-x,h=x*sin(fold*PI/180),w=x*cos(fold*PI/180);v.line([[-a,-b,0],[a,-b,0],[a,b,0],[-a,b,0]],B,2,B);if(!m)for(let j of [-1,1]){v.line([[j*a,-b,0],[j*a,b,0],[j*(a+w),b,h],[j*(a+w),-b,h]],G,2,G);v.line([[-a,j*b,0],[a,j*b,0],[a,j*(b+w),h],[-a,j*(b+w),h]],O,2,O)}}
+ else if(m===1||m===6){let H=(m===1?50:200)/(PI*x*x);v.mesh((i,j)=>[x*cos(T*i),x*sin(T*i),H*(j-.5)],24)}
+ else if(m===5)v.line([[-5,-3,0],[x-5,0,0],[5,4,0]],G,4);
+ else if(m===7)v.line([[2*x-10,0,0],[0,x-2,0]],R,4);
+ else v.arrow([-5,0,0],[2*x-5,0,0],B,'v');
+ let c=graph(1,l,r,[[f,B]],x);c.dot(best,f(best),R,6);graph(2,l,r,[[d,G]],x);
+ show([m===7?'Time':m===1||m===6?'Radius':m===3||m===4?'Speed':'x',x],['Objective',f(x)],['Derivative',d(x)],['Optimal input',best]);
+ explain(msg+(!m?' Volume assumes a full 90° fold.':m>=3?' Illustrative model.':''),'Restrict the variable to ['+l+', '+r+'].','Set the derivative to zero and compare endpoint values.',why,'Optimal value ≈ '+fmt(f(best)))}
+},'u',true)
+lab('motion','Position, Velocity, Acceleration & Jerk','Follow a moving marker and compare four time traces, from free fall to braking.','When does a negative acceleration increase speed?',[mode('Motion',['Constant velocity','Constant acceleration','Free fall','Rapid braking','Smooth braking','Takeoff roll','Landing roll','Oscillation']),time()],[['Motion along a line · position in meters',110],'Position s(t)','Velocity v(t)','Acceleration a(t)','Jerk j(t)'],({s,plane,graph,show,explain})=>()=>{
+ let {m,t}=s;function f(u){let k=m===3?3:.6,v=24*exp(-k*u);
+ return [[3*u,3,0,0],[u*u,2*u,2,0],[180-4.905*u*u,-9.81*u,-9.81,0],[(24-v)/k,v,-k*v,k*k*v],[(24-v)/k,v,-k*v,k*k*v],[u*u+.1*u**3,2*u+.3*u*u,2+.6*u,.6],[30*u-2*u*u,30-4*u,-4,0],[sin(u),cos(u),-sin(u),-cos(u)]][m]}
+ let [x,v,a,j]=f(t),loc=seq(0,6,150,u=>f(u)[0]),A=min(...loc),H=max(...loc),pad=(H-A)*.08,track=plane(0,A-pad,H+pad,-1,1);
+ track.line(A,0,H,0,K,3);track.dot(f(0)[0],0,K,5);track.dot(x,0,B,9);if(abs(v)>.00001)track.arrow(x,.55,x+(H-A)*.06*Math.sign(v),.55,O,2);[B,G,O,V].forEach((col,i)=>graph(i+1,0,6,[[u=>f(u)[i],col]],t));show(['Position',x],['Velocity',v],['Acceleration',a],['Jerk',j]);explain('Speed = '+fmt(abs(v))+' m/s. '+(v*a>1e-8?'Speeding up.':v*a<-1e-8?'Slowing down.':'Check neighboring times when va = 0.'),'Differentiate position three times. Units are m, m/s, m/s² and m/s³.','Compare the signs of v and a. All profiles are idealized.')
+},'t')
+lab('chain','Chain Rule · Changes in Sequence','Follow x through u = x² and y = sin u. Compare finite changes with instantaneous rates.','Why do the two local slopes multiply?',[slider('x','Input x',-2,2,1,.01),slider('h','Change Δx',.001,.4,.15,.001)],['Inner · x → u','Outer · u → y','Composite · x → y'],({s,graph,show,explain})=>()=>{
+ let {x,h}=s,u=x*x,v=(x+h)**2,F=t=>sin(t*t);
+ for(let [i,l,r,f,t,b,d] of [[0,-2.5,2.5,t=>t*t,x,x+h,2*x],[1,0,6,sin,u,v,cos(u)],[2,-2.5,2.5,F,x,x+h,2*x*cos(u)]]){let c=graph(i,l,r,[[f,B]],t);c.line(l,f(t)+d*(l-t),r,f(t)+d*(r-t),O);c.dot(b,f(b),G,5)}
+ show(['du/dx',2*x],['dy/du',cos(u)],['dy/dx',2*x*cos(u)],['Δy/Δx',(F(x+h)-F(x))/h]);explain('Orange tangents show local rates. Green points show the perturbed inputs.','Δu = '+fmt(v-u)+', Δy = '+fmt(sin(v)-sin(u))+'.','Multiply local rates: dy/dx = cos(x²) · 2x.')
+},'x')
+lab('linear','Linear Approximation & Differentials','Magnify a tangent and compare the true change Δy with the prediction dy.','How does halving dx affect the error?',[mode('Function',['√x','sin x','exp x']),slider('a','Center a',1,5,4),slider('h','dx',-.9,1,.5,.01),slider('z','Magnification',1,20,1,1)],['Function and tangent','Signed prediction error'],({s,graph,show,explain,action,set})=>{
+ action('Zoom in ×2',()=>{set('h',s.h/2);set('z',min(20,s.z*2))});return()=>{let {a,h,z,m}=s,f=[sqrt,sin,exp][m],d=[.5/sqrt(a),cos(a),exp(a)][m],g=x=>f(a)+d*(x-a),l=max(.001,a-2/z),r=a+2/z,v=f(a+h)-f(a),ys=seq(l,r,100,f).concat(g(l),g(r)),pad=(max(...ys)-min(...ys))*.08;
+ graph(0,l,r,[[f,B],[g,O]],a,[min(...ys)-pad,max(...ys)+pad]);graph(1,l,r,[[x=>f(x)-g(x),V]],a+h);show(['Δy',v],['dy',d*h],['Absolute error',abs(v-d*h)]);explain('Blue: f. Orange: L(x) = f(a) + f′(a)(x − a).','Compare f(a + dx) − f(a) with f′(a) dx.','The signed error is Δy − dy.')}
+})
+lab('newton','Newton’s Method','Construct each tangent and test convergence, cycles and zero slopes.','What happens to x³ − 2x + 2 starting at zero?',[mode('Function',['x² − 2','cos x − x','x³ − 2x + 2','Cube root','x³ − 3x']),slider('a','Initial guess',-3,3,1),slider('n','Iteration',0,10,0,1)],['Tangents and intercepts'],({s,graph,show,explain,action,set})=>{
+ action('Next tangent',()=>set('n',min(10,s.n+1)));action('Start at 0',()=>{set('a',0);set('n',0)});
+ return()=>{let {m,a,n}=s,f=[x=>x*x-2,x=>cos(x)-x,x=>x**3-2*x+2,Math.cbrt,x=>x**3-3*x][m],d=[x=>2*x,x=>-sin(x)-1,x=>3*x*x-2,x=>1/(3*Math.cbrt(x)**2),x=>3*x*x-3][m],x=a,xs=[a],reason='Continue';
+ for(let i=0;i<=n;i++){if(abs(f(x))<1e-10){reason='Root reached';break}if(!isFinite(d(x))||abs(d(x))<1e-10){reason='No valid tangent step';break}if(i===n)break;x-=f(x)/d(x);xs.push(x);if(xs.length>2&&abs(x-xs.at(-3))<1e-9)reason='Two-cycle'}
+ let h=max(3,...xs.map(abs))*1.25,c=graph(0,-h,h,[[f,B]],null);xs.forEach((v,i)=>{c.line(v,0,v,f(v),K);if(i)c.line(xs[i-1],f(xs[i-1]),v,0,G);c.dot(v,0,O)});c.dot(x,f(x),R,5);
+ show(['Current x',x],['Residual',f(x)],['Status',reason]);explain('xₙ₊₁ = xₙ − f(xₙ)/f′(xₙ). '+xs.map(fmt).join(' → '),'Follow a vertical line to the graph.','Extend the tangent to its x-intercept. A horizontal tangent at a nonroot stops the method.')}
+},'n')
+lab('mvt','Mean Value & Rolle’s Theorems','Find parallel tangents, then break the assumptions with a corner or jump.','Can there be more than one valid c?',[mode('Function',['x²','x³','|x|','Jump at 0']),slider('a','Left endpoint',-3,-.1,-2),slider('b','Right endpoint',.1,3,2)],['Secant · orange / parallel tangents · teal'],({s,graph,show,explain})=>()=>{
+ let {m,a,b}=s,f=[x=>x*x,x=>x**3,abs,x=>+(x>=0)][m],q=(f(b)-f(a))/(b-a),cs=(m===0?[q/2]:m===1?[-sqrt(q/3),sqrt(q/3)]:[]).filter(x=>x>a&&x<b),c=graph(0,a,b,[[f,B]]);
+ c.line(a,f(a),b,f(b),O);cs.forEach(x=>{c.line(a,f(x)+q*(a-x),b,f(x)+q*(b-x),G);c.dot(x,f(x),G)});show(['Secant slope',q],['c values',cs.map(fmt).join(', ')||'None']);explain(['Continuous and differentiable.','Continuous and differentiable.','Corner at zero: differentiability fails.','Discontinuous at zero.'][m]+(q===0&&m<2?' Rolle’s theorem applies.':''),'Check continuity on [a,b] and differentiability inside.','Solve f′(c) = (f(b) − f(a))/(b − a) for interior c.')
+})
+lab('smoothness','Continuity vs. Differentiability','Approach zero from both sides and track the difference quotients.','Can a continuous graph have no finite derivative?',[mode('Function',['x²','|x|','Cube root','Unit step','x sin(1/x)','|x|^(2/3)']),slider('k','Zoom exponent',0,4,1,.05)],['Secant slopes near zero'],({s,graph,show,explain})=>()=>{
+ let h=10**(-s.k),m=s.m,f=[x=>x*x,abs,Math.cbrt,x=>+(x>=0),x=>x?x*sin(1/x):0,x=>abs(x)**(2/3)][m],c=graph(0,-2*h,2*h,[[f,B]]);
+ for(let x of [-h,h]){c.line(0,f(0),x,f(x),O);c.dot(x,f(x),R)}
+ show(['Left quotient',(f(0)-f(-h))/h],['Right quotient',(f(h)-f(0))/h],['Continuous?',m===3?'No':'Yes']);explain(['Derivative 0.','Corner: left −1, right +1.','Vertical tangent. No finite derivative.','Jump at zero.','Continuous by squeezing. sin(1/x) has no limit. Fine oscillations may be undersampled.','Cusp: the slopes diverge with opposite signs.'][m],'Check that f(x) tends to f(0).','Compare the limits of both difference quotients. Finite samples alone cannot prove a limit.')
+},'k')
+
+
+course=2;
+lab('pump','Pumping Water','Lift one horizontal layer at a time. Compare five vessel shapes and change the outlet elevation.','Why does the lifting distance depend on the layer?',[mode('Tank',['Rectangular 2 × 3','Vertical cylinder','Cone · tip down','Sphere','Horizontal cylinder']),slider('a','Outlet above top (m)',0,5,1),slider('y','Layer height (m)',0,4,1.5,.01)],[['Tank elevation · meters',265],'Work per unit height · N'],({s,plane,graph,show,explain})=>()=>{
+ let {m,a,y}=s,r=x=>[1,2,x/2,sqrt(max(0,x*(4-x))),sqrt(max(0,x*(4-x)))][m],A=x=>m===0?6:m===4?6*r(x):PI*r(x)**2,f=x=>9810*A(x)*(4+a-x),c=plane(0,-3,3,-.5,5+a,true);
+ path(c,[...seq(0,4,70,x=>[-r(x),x]),...seq(4,0,70,x=>[r(x),x])],B,2,B);c.line(-r(y),y,r(y),y,G,5);c.arrow(0,y,0,4+a,O);c.line(-2,4+a,2,4+a,K);
+ let b=graph(1,0,4,[[f,B]],y);b.shade(f,0,y,hexA(G,.22));show(['Area (m²)',A(y)],['Lift (m)',4+a-y],['Work below (J)',M.integrate(f,0,y)],['Total (J)',M.integrate(f,0,4)]);
+ explain('Full depth 4 m. Horizontal tank length 3 m. Water weighs 9810 N/m³.','A(y) = '+['6','4π','πy²/4','πy(4−y)','6√(y(4−y))'][m]+'.','Multiply volume A(y) dy by weight density and lift distance.','W = ∫₀⁴ 9810 A(y)(4 + a − y) dy. Numerical values are approximate.')
+},'y')
+lab('work','Work & Hydrostatic Force','Stretch a spring, lift a cable or load a triangular dam. Inspect a differential contribution.','Which factor varies along the cable?',[mode('Model',['Spring','Cable','Dam · tip down']),slider('t','Position (m)',0,4,2)],['Force or force density','Accumulated work (J) or force (N)'],({s,graph,show,explain})=>()=>{
+ let {t,m}=s,f=x=>[50*x,20*(4-x),9810*x*(4-x)][m],F=x=>M.integrate(f,0,x,80),c=graph(0,0,4,[[f,B]],t);c.shade(f,0,t,hexA(B,.22));graph(1,0,4,[[F,G]],t);
+ show(['Integrand',f(t)],['Accumulated',F(t)],['Total',F(4)]);explain(['Spring constant 50 N/m.','Cable weighs 20 N/m and hangs 4 m.','Depth x below water. The submerged width is 4 − x meters.'][m],['F(x) = 50x.','After lifting x meters, 4 − x meters hang below.','Pressure 9810x times width gives force per meter.'][m],'Accumulate the integrand from zero to the marker.')
+},'t')
+lab('strategy','Integration & Series Challenge','Choose a method before revealing a worked first step. Switch between integration and convergence.','Which structural clue suggests a useful test or substitution?',[mode('Topic',['Integration','Series tests']),slider('n','Problem',1,9,1,1),['choice','Your method',['Select a method','Substitution','By parts','Trig substitution','Partial fractions','Identity','Direct','Term test','Geometric','p-series','Integral test','Comparison','Limit comparison','Ratio','Root','Alternating']]],['Problem · select a method to check'],({s,plots,action,set,show,explain})=>{
+ let bank=[[['∫ x exp(x²) dx',1,'u = x², du = 2x dx.'],['∫ x sin x dx',2,'u = x, dv = sin x dx.'],['∫ √(9 − x²) dx',3,'Set x = 3 sin θ.'],['∫ 1/(x² − 1) dx',4,'Factor into x − 1 and x + 1.'],['∫ cos² x dx',5,'Use (1 + cos 2x)/2.'],['∫ 3x² dx',6,'Use the power rule.'],['∫ ln x dx',2,'u = ln x and dv = dx.'],['∫ 1/√(4+x²) dx',3,'Use x = 2 tan θ.'],['∫ cos x exp(sin x) dx',1,'u = sin x.']],
+ [['Σ n/(n+1)',7,'Terms tend to 1. Diverges.'],['Σ (2/3)ⁿ',8,'|r| < 1. Converges.'],['Σ 1/n^1.1',9,'p > 1. Converges.'],['Σ 1/(n ln n), n ≥ 2',10,'The integral grows like ln(ln x). Diverges.'],['Σ 1/(n²+1)',11,'Bound above by 1/n². Converges.'],['Σ n/(n³+1)',12,'Compare with 1/n². Ratio tends to 1.'],['Σ 2ⁿ/n!',13,'Ratio tends to zero. Converges.'],['Σ (n/(2n+1))ⁿ',14,'The nth root approaches 1/2.'],['Σ (−1)ⁿ/n',15,'Alternating test applies. Absolute series diverges.']]];
+ action('Next example',()=>{set('n',1+s.n%9);set('choice',0)});
+ return()=>{let [q,i,a]=bank[s.m][s.n-1],c=plots[0].chart();linesLabel(c,q);show(['Problem',s.n],['Suggested match',!s.choice?'Choose':i===s.choice?'Yes':'Try another']);explain('Look for a direct method. More than one approach can work.',a)}
+})
+function linesLabel(c,q){let p=c.ctx;p.fillStyle=COL.ink;p.font='600 '+min(26,c.W/(q.length*.72))+'px serif';p.textAlign='center';p.fillText(q,c.W/2,c.H/2)}
+function dots(c,xs,col){xs.forEach((v,i)=>c.dot(i+1,v,col,xs.length>100?2:3))}
+function discrete(plane,i,xs,col,ref){let l=min(0,...xs,ref||0),h=max(...xs,ref||0),d=(h-l||1)*.12,c=plane(i,0,xs.length+1,l-d,h+d);dots(c,xs,col);if(ref!=null)c.line(0,ref,xs.length+1,ref,O,1.6,[4,3]);return c}
+lab('sequence','Sequence vs. Series','Compare a single term with its accumulated sum. Rescale a harmonic series.','Does aₙ → 0 guarantee that the sum converges?',[mode('Series',['1/n','0.001/n','1/n²','(−1)ⁿ','(−1)ⁿ/n']),slider('n','Terms',2,300,30,1)],['Terms aₙ','Sums Sₙ'],({s,plane,show,explain})=>()=>{
+ let a=arr(s.n,i=>[1/(i+1),.001/(i+1),1/(i+1)**2,(-1)**(i+1),(-1)**(i+1)/(i+1)][s.m]),v=0,b=a.map(x=>v+=x);discrete(plane,0,a,B);discrete(plane,1,b,G);show(['aₙ',a.at(-1)],['Sₙ',v]);explain(['Harmonic series diverges.','Scaling by 0.001 preserves divergence.','p = 2. The sum is π²/6.','The terms fail the necessary condition.','Alternating harmonic series converges conditionally.'][s.m],'First examine the limit of the terms.','When terms tend to zero, use another test to decide convergence.')
+},'n')
+lab('geometric','Geometric Area Builder','Tile a square with a fixed fraction of the remaining area.','What remains after n pieces?',[slider('r','Remaining fraction r',.1,.9,.5,.05),slider('n','Pieces',1,24,5,1)],[['Unit square · white region remains',290],'Partial area'],({s,plane,show,explain})=>()=>{
+ let {n,r}=s,c=plane(0,-.1,1.1,-.1,1.1,true),x=0,y=0;
+ for(let i=0;i<n;i++){let u=i%2?1:x+(1-x)*(1-r),v=i%2?y+(1-y)*(1-r):1,col=[B,O,G,V][i%4];path(c,[[x,y],[u,y],[u,v],[x,v]],col,1,col);if(i%2)y=v;else x=u}
+ discrete(plane,1,arr(n,i=>1-r**(i+1)),G,1);show(['Covered',1-r**n],['Remaining',r**n]);explain('The jth piece has area (1 − r)rʲ⁻¹.','Sum n pieces to obtain 1 − rⁿ.','Since 0 < r < 1, the uncovered area tends to zero.')
+},'n')
+lab('integral-test','Integral Test','Sandwich the p-series between lower and upper integral estimates.','What changes at p = 1?',[slider('p','Exponent p',.1,3,1,.05),slider('n','Terms',2,60,12,1)],['Area and left rectangles'],({s,plane,show,explain})=>()=>{
+ let {p,n}=s,c=plane(0,.5,n+1.2,0,1.15),f=x=>x**(-p),F=x=>p===1?log(x):(x**(1-p)-1)/(1-p),v=0;
+ for(let i=1;i<=n;i++){v+=f(i);path(c,[[i,0],[i,f(i)],[i+1,f(i)],[i+1,0]],G,1,G)}c.curve(f,B);show(['Lower',F(n+1)],['Partial sum',v],['Upper',1+F(n)]);explain('Positive decreasing terms. The series '+(p>1?'converges.':'diverges.'),'∫₁ⁿ⁺¹ f ≤ Sₙ ≤ 1 + ∫₁ⁿ f.',p===1?'The integral is ln n.':'The integral is (n^(1−p) − 1)/(1−p). Inspect the exponent.')
+},'n')
+lab('alternating','Alternating Error Bounds','Watch partial sums bracket π/4 or ln 2. Compare actual error with the next term.','Why does the next term bound the remainder?',[mode('Target',['π/4','ln 2']),slider('n','Terms',1,120,12,1)],['Partial sums and target','Absolute error (blue) and bound (orange)'],({s,plane,show,explain})=>()=>{
+ let {m,n}=s,t=m?log(2):PI/4,b=i=>1/((m?1:2)*i+1),v=0,S=arr(n,i=>v+=(-1)**i*b(i));discrete(plane,0,S,G,t);let c=plane(1,0,n+1,0,.55);dots(c,S.map(x=>abs(x-t)),B);dots(c,arr(n,i=>b(i+1)),O);show(['Sum',v],['Error',abs(t-v)],['Bound',b(n)]);explain('The terms alternate and their magnitudes decrease to zero.','Consecutive sums bracket the limit.','Their distance is the magnitude of the next term.')
+},'n')
+lab('power-radius','Power Series & Endpoints','Move x across the convergence interval and test both ends separately.','Does the radius decide either endpoint?',[mode('Series',['Σ uⁿ/n','Σ uⁿ/n²','Σ uⁿ']),slider('a','Center a',-2,2,0,.5),slider('x','Point x',-4,4,.6,.01),slider('n','Terms',2,80,20,1)],[['Number line · interval in teal',125],'Terms','Partial sums (blue) and absolute sums (orange)'],({s,plane,show,explain,action,set})=>{
+ action('Left endpoint',()=>set('x',s.a-1));action('Right endpoint',()=>set('x',s.a+1));
+ return()=>{let {m,n,x,a}=s,u=round((x-a)*1e7)/1e7,k=[1,2,0][m],v=0,w=0,A=arr(n,i=>u**(i+1)/(i+1)**k),S=A.map(t=>v+=t),P=A.map(t=>w+=abs(t)),c=plane(0,-4.2,4.2,-1,1);c.line(a-1,0,a+1,0,G,5);
+ for(let j of [-1,1]){c.dot(a+j,0,G,6);if(m===2||!m&&j>0)c.dot(a+j,0,COL.paper,4)}c.vline(x,R);
+ discrete(plane,1,A,B);dots(discrete(plane,2,P,O),S,B);
+ show(['u = x − a',u],['Radius',1],['Classification',abs(u)<1||abs(u)===1&&m===1?'Absolute':u===-1&&!m?'Conditional':'Divergent']);explain('n starts at 1. Hollow circles exclude endpoints.','The root limit is |x − a|.','At u = ±1 apply the term, alternating or p-series test. '+['Only the left endpoint is included.','Both endpoints converge absolutely.','Neither endpoint converges.'][m])}
+},'x')
+lab('parametric','Parametric Curves & Motion','Trace linked coordinates, slopes and curvature of a planar path.','How can a particle move vertically when dy/dx is undefined?',[mode('Preset',['Circle','Ellipse','Cycloid','Projectile','Lissajous','Astroid','Custom equations']),['X','x(t)','cos(t)'],['Y','y(t)','sin(t)'],slider('t','Time',0,6.2832,1,.0001)],[['Trajectory · blue horizontal / red vertical tangents',280],'x(t)','y(t)'],({s,visible,plane,graph,show,explain})=>()=>{
+ let {m,t}=s;visible(m===6?'m X Y t':'m t');let [f,g]=[[cos,sin],[x=>2*cos(x),sin],[x=>x-sin(x),x=>1-cos(x)],[x=>x,x=>x*(T-x)/2],[x=>sin(2*x),x=>sin(3*x)],[x=>cos(x)**3,x=>sin(x)**3],[s.X,s.Y]][m];
+ let P=seq(0,T,500,x=>[f(x),g(x)]);if(!P.flat().every(Number.isFinite)){explain('Use functions finite on [0, 2π].');return}
+ let X=P.map(p=>p[0]),Y=P.map(p=>p[1]),c=plane(0,min(...X)-.3,max(...X)+.3,min(...Y)-.3,max(...Y)+.3,true);
+ path(c,P,K);path(c,seq(0,t,300,x=>[f(x),g(x)]),G,3);
+ let dx=x=>M.nderiv(f,x),dy=x=>M.nderiv(g,x),a=dx(t),b=dy(t);
+ for(let [q,r,col] of [[dx,dy,R],[dy,dx,B]])for(let i=0;i<240;i++){let l=T*i/240,h=l+T/240;if(q(l)*q(h)>0&&abs(q(l))>1e-7)continue;for(let j=0;j<20;j++){let w=(l+h)/2;if(q(l)*q(w)<=0)h=w;else l=w}if(abs(r(l))>.0001&&abs(q(l))<1e-5)c.dot(f(l),g(l),col)}
+ c.dot(f(t),g(t),O,5);c.arrow(f(t),g(t),f(t)+.3*a,g(t)+.3*b,O);graph(1,0,T,[[f,B]],t);graph(2,0,T,[[g,G]],t);
+ show(['dx/dt',a],['dy/dt',b],['dy/dx',abs(a)<1e-6?'Check tangent':b/a],['d²y/dx²',abs(a)<1e-6?'Undefined':(M.nderiv2(g,t)*a-M.nderiv2(f,t)*b)/a**3]);explain('Tangent markers are numerical candidates. Simultaneous zero derivatives require a separate limit.','Compute y′/x′ when x′ ≠ 0.','Differentiate that ratio in t and divide again by x′.')
+},'t')
+lab('quadrature','Numerical Integration','Compare five methods on a common even partition.','Which rule integrates a cubic exactly?',[mode('Function',['exp(−x²)','x³','sin(πx)']),['rule','Illustrate',['Left','Right','Midpoint','Trapezoid','Simpson']],slider('n','Subintervals',2,80,6,2)],['Approximation on [0,1]'],({s,plane,show,explain})=>()=>{
+ let {m,n,rule}=s,h=1/n,f=[x=>exp(-x*x),x=>x**3,x=>sin(PI*x)][m],ref=[.746824132812427,.25,2/PI][m],c=plane(0,-.02,1.02,-.08,1.2),tot=[0,0,0,0,0];
+ for(let j=0;j<n;j++){let a=j*h,b=a+h,p=f(a),q=f(b),v=f(a+h/2);[p,q,v,(p+q)/2].forEach((x,i)=>tot[i]+=x*h);
+ if(rule<4){let y=[p,q,v,p][rule];path(c,[[a,0],[a,y],[b,rule===3?q:y],[b,0]],G,1,G)}
+ if(j%2===0){let r=f(b+h);tot[4]+=h*(p+4*q+r)/3;if(rule===4)path(c,[[a,0],...seq(0,2,20,u=>[a+h*u,p*(u-1)*(u-2)/2-q*u*(u-2)+r*u*(u-1)/2]),[b+h,0]],V,1,V)}}
+ c.curve(f,B);show(['Reference',ref],['Selected error',abs(ref-tot[rule])]);explain('<table><tr><th>Rule</th><th>Estimate</th><th>Absolute error</th></tr>'+tot.map((x,i)=>'<tr><td>'+['Left','Right','Midpoint','Trapezoid','Simpson'][i]+'</td><td>'+x.toFixed(8)+'</td><td>'+abs(x-ref).toExponential(2)+'</td></tr>').join('')+'</table>','Each Simpson panel spans two subintervals.','Double n and compare error ratios. Simpson is exact for cubics up to roundoff.')
+},'n')
+
+
+course=3;
+const space=['Space view · drag to rotate',340],O3=[0,0,0],ang=slider('t','Angle (rad)',0,6.28,1,.01);
+lab('lines','Lines & Planes','Intersect a line with a plane and project a point along the normal.','When does an entire line lie in a plane?',[mode('Input',['Slope controls','Custom vectors']),['origin','Line point P · x,y,z','0,0,0'],['direction','Line direction d','1,0,1'],['normal','Plane normal n','1,0,1'],['offset','Plane n · X = b',-5,5,.1,1],slider('a','Line slope q in (1,0,q)',-2,2,1),slider('b','Plane slope m in z = mx + b',-2,2,-.5),slider('h','Plane intercept b',-2,2,1),slider('t','Line parameter t',-2,2,.5)],[space],({s,u:inputFields,visible,view,show,explain})=>()=>{
+ visible(s.m?'m origin direction normal offset t':'m a b h t');
+ if(s.m){
+ let [P,D,N]=['origin','direction','normal'].map(k=>inputFields[k].get().trim().split(/[, ]+/).map(Number)),b=s.offset;
+ if([P,D,N].some(v=>v.length!==3||!v.every(Number.isFinite))||!hypot(...D)||!hypot(...N)){show(['Input','Check vectors']);explain('Enter three finite components per vector. Direction and normal must be nonzero.');view(0,5);return}
+ let A=plus(P,D,s.t),H=unit(N),d=(dot(A,N)-b)/hypot(...N),F=plus(A,H,-d),C=times(H,b/hypot(...N)),U=unit(cross(H,abs(H[2])<.8?[0,0,1]:[1,0,0])),Z=cross(H,U),r=max(4,hypot(...A)*1.5,hypot(...C)*1.5),v=view(0,r),q=dot(D,N),B0=b-dot(P,N);
+ v.mesh((i,j)=>plus(plus(C,U,(i-.5)*r),Z,(j-.5)*r));v.line([plus(P,D,-2),plus(P,D,2)],B,3);v.arrow(C,plus(C,H),O,'n');v.line([A,F],R,3);v.point(A,B,'P(t)');if(q)v.point(plus(P,D,B0/q),R,'I');
+ show(['Intersection t',q?B0/q:B0?'Parallel':'Coincident'],['Distance',abs(d)]);explain('Enter three coordinates separated by commas. The displayed line is a finite segment.','Insert X = P + td into n · X = b.','If n · d ≠ 0 then t = (b − n · P)/(n · d). Distance = |n · X − b| / ‖n‖.');return}
+ let {a,b,h,t}=s,V=view(0,5),P=[t,0,a*t],N=unit([-b,0,1]),d=((a-b)*t-h)/hypot(1,b),u=h/(a-b);
+ V.mesh((x,y)=>[4*x-2,4*y-2,b*(4*x-2)+h]);V.line([[-2,0,-2*a],[2,0,2*a]],B,3);V.arrow([0,0,h],plus([0,0,h],N),O,'n');V.line([P,plus(P,N,-d)],R,3);V.point(P,B,'P');if(isFinite(u))V.point([u,0,a*u],R,'I');
+ show(['Intersection t',a===b?h?'Parallel':'Coincident':u],['Distance',abs(d)],['Direction',vec([1,0,a])]);explain('Blue line r(t) = (t,0,qt). The red segment is perpendicular to the plane. Intersections may lie outside the view.','Solve (q − m)t = b.','Compute |(q − m)t − b| / √(1 + m²).')
+},'t',true)
+lab('skew','Skew Lines & Plane Angles','Measure shortest distance or inspect a pair of normals.','Why must the shortest connector be perpendicular to both lines?',[mode('Geometry',['Skew lines','Two planes']),slider('h','Offset',-2,2,1),slider('b','Slope',-2,2,.5)],[space],({s,view,show,explain})=>()=>{
+ let {m,h,b}=s,v=view(0,4.8);
+ if(!m){let P=[0,-h*b/(1+b*b),h/(1+b*b)];v.line([[-3,0,0],[3,0,0]],B,3);v.line([[0,-2,h-2*b],[0,2,h+2*b]],G,3);v.line([O3,P],R,4);show(['Distance',hypot(...P)],['Nearest point',vec(P)]);explain('Lines (t,0,0) and (0,u,h + bu).','Their direction cross product is (0,−b,1).','Project the separation onto its unit direction.')}
+ else{v.mesh((x,y)=>[4*x-2,4*y-2,0]);v.mesh((x,y)=>[4*x-2,4*y-2,h+b*(4*x-2)],12,B);v.arrow(O3,[0,0,2],G);v.arrow([0,0,h],[-b,0,h+1],B);show(['Acute angle (°)',Math.atan(abs(b))*180/PI],['Relation',b?'Intersecting':h?'Parallel':'Coincident']);explain('Planes z = 0 and z = h + bx.','Compare normals using the absolute dot product divided by both lengths.')}
+},'',true)
+lab('frame','Helix & Frenet Frame','Follow a climbing aircraft model with its tangent, normal, binormal and osculating circle.','How does increasing pitch change the turning radius?',[ang,slider('a','Helix radius',.5,2,1.5),slider('b','Climb per radian',0,.8,.3),['c','Osculating plane and circle',['Show','Hide']]],[space],({s,view,show,explain})=>()=>{
+ let {a,b,t}=s,l=hypot(a,b),r=l*l/a,f=u=>[a*cos(u),a*sin(u),b*(u-PI)],P=f(t),A=unit([-a*sin(t),a*cos(t),b]),N=[-cos(t),-sin(t),0],H=cross(A,N),v=view(0,4);
+ const body=(a,b,c)=>plus(plus(plus(P,A,a),H,b),N,c);
+ v.line([[.42,0],[-.18,.1],[-.3,0],[-.18,-.1]].map(([a,b])=>body(a,b,0)),B,2,B,.85);
+ v.line([[.09,0],[-.12,.42],[-.16,.42],[-.1,0],[-.16,-.42],[-.12,-.42]].map(([a,b])=>body(a,b,0)),B,2,B,.7);
+ v.line(seq(0,T,150,f),K);v.line(seq(0,t,100,f),B,3);
+ if(!s.c){let center=plus(P,N,r);v.line(seq(0,T,100,u=>plus(plus(center,N,-r*cos(u)),A,r*sin(u))),O);v.line([[1,1],[1,-1],[-1,-1],[-1,1]].map(([x,y])=>plus(plus(P,A,x),N,y)),G,1,G)}
+ v.arrow(P,plus(P,A),B,'T');v.arrow(P,plus(P,N),R,'N');v.arrow(P,plus(P,H),V,'B');v.point(P,O);
+ show(['Curvature',1/r],['Turning radius',r],['Speed',l],['Position',vec(P)]);explain('r(t) = (a cos t, a sin t, b(t − π)). The aircraft symbol follows the tangent.','Velocity = '+vec(times(A,l))+'. Acceleration = '+vec(times(N,a))+'.','B = T × N and κ = a/(a² + b²). The osculating plane spans T and N.')
+},'t',true)
+lab('paths','Multivariable Limits · Paths','Approach the origin on a line or parabola. Inspect the height from two directions.','Can all straight lines agree while a curved path disagrees?',[mode('Surface',['xy/(x²+y²)','x²y/(x⁴+y²)','x² + y²']),['p','Path',['y = mx','y = mx²','x = 0']],slider('a','Slope or coefficient m',-3,3,1),slider('t','Approach progress',0,1,.6,.001)],[space,'Height along path vs. x (or y on the vertical)'],({s,view,graph,show,explain})=>()=>{
+ let {m,p,a,t}=s,v=view(0,2),F=(x,y)=>[x*y/(x*x+y*y),x*x*y/(x**4+y*y),x*x+y*y][m],x=u=>p===2?0:u,y=u=>p===2?u:a*u**(p+1),L=m===2||p===2?0:m===p?a/(1+a*a):0,z=u=>u===0?L:F(x(u),y(u)),r=p===2?1:min(1,(1/abs(a))**(1/(p+1))),P=u=>[x(u),y(u),z(u)];
+ v.mesh((i,j)=>{let x=2*i-1,y=2*j-1;return [x,y,F(x,y)]},31);v.line(seq(-r,r,200,P),R,3);v.point(P(r*(1-t)),O,t===1?'Limit':'P');graph(1,-r,r,[[z,R]],r*(1-t));
+ show(['Path limit',L],['Full limit',m===2?0:'Does not exist']);explain('At the origin the path trace shows the limiting height. The first two surfaces exclude the origin.','Compare the x-axis with '+['y = x.','y = x².','arbitrary paths.'][m],m===2?'Continuity gives 0.':'The two limits are 0 and 1/2. Agreement on sample paths alone proves nothing.')
+},'t',true)
+lab('tangent-plane','Tangent Plane & Linearization','Move a contact point, then compare predicted and actual surface heights.','Why does the normal include a vertical component?',[mode('Surface',['Bowl','Saddle']),slider('a','Contact x',-1,1,.5),slider('b','Contact y',-1,1,.3),slider('d','Step Δx',-.5,.5,.3),slider('e','Step Δy',-.5,.5,.2),slider('r','Local window',.1,1,.8)],[space],({s,view,show,explain})=>()=>{
+ let {a,b,d,e,r,m}=s,k=m?-1:1,f=(x,y)=>x*x+k*y*y,Z=f(a,b),L=(u,w)=>Z+2*a*u+2*k*b*w,v=view(0,4),P=[a,b,Z],p=[a+d,b+e,L(d,e)],q=[a+d,b+e,f(a+d,b+e)];
+ v.mesh((i,j)=>[3*i-1.5,3*j-1.5,f(3*i-1.5,3*j-1.5)]);v.mesh((i,j)=>{let u=r*(2*i-1),w=r*(2*j-1);return[a+u,b+w,L(u,w)]},8,O);
+ for(let j of [0,1])v.line([-r,r].map(t=>[a+t*j,b+t*(1-j),L(t*j,t*(1-j))]),B,3);
+ v.arrow(P,plus(P,unit([-2*a,-2*k*b,1])),V,'n');v.line([p,q],R,4);v.point(q,R);show(['Predicted z',p[2]],['Actual z',q[2]],['Error',q[2]-p[2]]);explain(m?'z = x² − y²':'z = x² + y²','Use slopes fₓ = 2a and fᵧ = '+(m?'−':'')+'2b.','L = f(a,b) + fₓ Δx + fᵧ Δy. The red segment is the error.')
+},'',true)
+lab('order','Reverse the Order of Integration','Switch from vertical to horizontal strips. Locate where a region must split.','When does the top boundary change formulas?',[mode('Region',['Between x² and x','Under a tent']),['d','Inner variable',['dy','dx']],slider('t','Slice position',0,1,.45,.01)],['Region · red strip and end points'],({s,plane,action,set,show,explain})=>{
+ action('Switch order',()=>set('d',1-s.d));return()=>{let {t,m,d}=s,f=x=>m?min(x,2-x):x,g=x=>m?0:x*x,h=m?2:1,c=plane(0,-.1,h+.1,-.1,1.1,true);
+ path(c,[...seq(0,h,120,x=>[x,f(x)]),...seq(h,0,120,x=>[x,g(x)])],B,2,B);
+ let x=t*h,l=d?t:g(x),r=d?m?2-t:sqrt(t):f(x),P=d?[l,t]:[x,l],Q=d?[r,t]:[x,r];c.line(...P,...Q,R,5);c.dot(...P,O);c.dot(...Q,O);
+ let bounds=m?d?'0 ≤ y ≤ 1, y ≤ x ≤ 2 − y':'0 ≤ x ≤ 1, 0 ≤ y ≤ x; 1 ≤ x ≤ 2, 0 ≤ y ≤ 2 − x':d?'0 ≤ y ≤ 1, y ≤ x ≤ √y':'0 ≤ x ≤ 1, x² ≤ y ≤ x';
+ show(['Strip length',r-l],['Total area',m?1:1/6],['Order',d?'dx dy':'dy dx']);explain(bounds,'Project the region onto the outer axis.','Read both endpoints of a typical strip. '+(m?'Vertical strips split at x = 1.':'Solve y = x² for nonnegative x.'))}
+},'t')
+lab('triple','Triple Integrals · Solid Slicer','Slice seven solids. Integrate area, mass, axial inertia and vertical moment.','Which horizontal slices contribute the most mass?',[mode('Region',['Box','Sphere','Upper hemisphere','Cone','Cylinder','Paraboloid cap','Tetrahedron','Between paraboloids']),slider('t','Slice fraction',0,1,.4,.01),slider('b','Density slope b',0,2,.5)],[space,'Cross-section area and accumulated mass'],({s,view,graph,show,explain})=>()=>{
+ let {m,t,b}=s,L=m===1?-1:0,H=m===5?4:1,Z=L+(H-L)*t,v=view(0,m===5?5:2.35),r=z=>[1,sqrt(max(0,1-z*z)),sqrt(max(0,1-z*z)),z,1,sqrt(z),1-z,sqrt(max(0,min(z,1-z)))][m],
+ A=z=>r(z)**2*(m===0?4:m===6?.5:PI),rho=z=>1+b*(z-L),J=z=>A(z)*rho(z)*r(z)**2*(m===0?2/3:m===6?1/3:.5),mass=z=>A(z)*rho(z),I=(f,h=H)=>M.integrate(f,L,h,100),M0=I(mass);
+ function loop(z){let a=r(z);return m===0?[[-1,-1,z],[1,-1,z],[1,1,z],[-1,1,z]]:m===6?[[0,0,z],[a,0,z],[0,a,z]]:seq(0,T,60,u=>[a*cos(u),a*sin(u),z])}
+ for(let z of seq(L,H,15,x=>x))v.line(loop(z),G,1,G,.045);v.line(loop(Z),R,2,O,.66);
+ graph(1,L,H,[[A,G],[x=>I(mass,x),B]],Z);show(['Volume',I(A)],['Mass',M0],['Center z',I(z=>z*mass(z))/M0],['Inertia Iᶻ',I(J)],['Slice z',Z],['Area',A(Z)]);
+ explain(['Square [−1,1]².','Unit ball.','Upper half of the unit ball.','Radius z.','Radius 1.','x² + y² ≤ z ≤ 4.','x,y,z ≥ 0 and x + y + z ≤ 1.','r² ≤ z ≤ 1 − r².'][m]+' Teal: A(z). Blue: mass below z.','Use density 1 + b(z − lower bound). Integrate A(z) from '+L+' to '+H+'.','Integrate zρA for the vertical moment and divide by mass. For Iᶻ weight each point by x² + y².')
+},'t',true)
+lab('coordinates','Three Coordinate Systems','Move a point and compare Cartesian, cylindrical and spherical volume elements.','Why does the azimuthal edge shrink near the pole?',[mode('Element',['Cartesian','Cylindrical','Spherical']),slider('r','Distance ρ',.5,3,2),ang,slider('p','Polar angle φ',0,3.14,1),slider('d','Increment h',.05,.6,.35,.05)],[space,['Magnified volume element · same orientation',255]],({s,view,show,explain})=>()=>{
+ let {r,t,p,m}=s,d=min(s.d,m===2?PI-p:s.d),a=r*sin(p),x=a*cos(t),y=a*sin(t),z=r*cos(p),v=view(0,4),P=[x,y,z];
+ function pt(i,j,k){let l=t+j*d,b=p+k*d,h=r+i*d;return m===0?[x+i*d,y+j*d,z+k*d]:m===1?[(a+i*d)*cos(l),(a+i*d)*sin(l),z+k*d]:[h*sin(b)*cos(l),h*sin(b)*sin(l),h*cos(b)]}
+ v.line([O3,[x,y,0],P,O3],K);v.point(P,B,'P');
+ let center=pt(.5,.5,.5),local=view(1,d*(m===0?1.28:1.28*max(1,r+d)));
+ for(let i=0;i<3;i++)for(let u of [0,1])for(let w of [0,1]){
+ let pts=seq(0,1,18,q=>pt(...(i===0?[q,u,w]:i===1?[u,q,w]:[u,w,q])));
+ v.line(pts,[B,O,G][i],2.5);local.line(pts.map(x=>plus(x,center,-1)),[B,O,G][i],3)}
+ let exact=m===0?d**3:m===1?(a+d/2)*d**3:((r+d)**3-r**3)/3*(cos(p)-cos(p+d))*d;
+ 
+ show(['Cartesian',vec(P)],['Cylindrical',vec([a,t,z])],['Spherical',vec([r,t,p])],['Jacobian',[1,a,r*a][m]],['Local dV',[1,a,r*a][m]*d**3],['Exact volume',exact]);
+ explain('φ is measured from +z. The azimuth θ is arbitrary on the axis. Actual h = '+fmt(d)+'.','Cartesian edge lengths are h, h, h. Cylindrical: h, rh, h.','Spherical edges locally measure h, ρ sin(φ)h and ρh. Multiply the three lengths for a first-order volume approximation.')
+},'t',true)
+lab('jacobian','Change of Variables · Jacobian','Map a grid into a parallelogram, annulus or curved strip. Compare area factors.','What does the absolute determinant measure?',[mode('Map',['Linear','Polar sector','Nonlinear']),slider('u','u',0,.9,.4),slider('v','v',0,.9,.4)],[['Parameter plane (u,v)',235],['Transformed grid (x,y)',270]],({s,plane,show,explain})=>()=>{
+ let {m,u,v}=s,F=(a,b)=>[[2*a+b,a+3*b],[a*cos(b*PI),a*sin(b*PI)],[a,b*(1+a*a)]][m],J=[5,PI*u,1+u*u][m];
+ for(let j=0;j<2;j++){let c=plane(j,j&&m===1?-1.15:-.1,j&&!m?3.2:1.15,-.1,j?[4.1,1.15,2.15][m]:1.1,true),f=j?F:(a,b)=>[a,b];
+ for(let i=0;i<=10;i++){path(c,seq(0,1,80,t=>f(i/10,t)),B,1);path(c,seq(0,1,80,t=>f(t,i/10)),G,1)}
+ path(c,[...seq(v,v+.1,20,t=>f(u,t)),...seq(v+.1,v,20,t=>f(u+.1,t))],O,2,O)}
+ show(['|J|',J],['Local area',J*.01],['Mapped corner',vec(F(u,v))]);explain(['x = 2u + v, y = u + 3v.','x = u cos(πv), y = u sin(πv).','x = u, y = v(1 + u²).'][m],'Compute |xᵤyᵥ − xᵥyᵤ|.','Multiply the corner factor by 0.01. For nonlinear maps the factor can vary within a cell.')
+})
+
+
+lab('work-path','Line Integrals & Conservative Fields','Connect (0,0) to (1,1). Compare work on curves or draw your own path.','Can the same endpoints give different work?',[mode('Field',['F = (2x, 2y)','F = (−y, x)']),['p','Path',['Straight','Parabola','Two sides','Freehand']],slider('t','Path progress',0,1,.65,.005)],[['Field · draw in freehand mode',320],'Accumulated work'],({s,plots,plane,show,explain,update})=>{
+ let pts=[],c,down=false,cv=plots[0].canvas;cv.style.touchAction='none';
+ cv.onpointerdown=e=>{if(s.p!==3)return;pts=[];down=true;cv.setPointerCapture(e.pointerId)};
+ cv.onlostpointercapture=()=>down=false;
+ cv.onpointermove=e=>{if(!down||!c)return;let r=cv.getBoundingClientRect();pts.push([M.clamp(c.ix((e.clientX-r.left)*c.W/r.width),-.2,1.2),M.clamp(c.iy((e.clientY-r.top)*c.H/r.height),-.2,1.2)]);update()};
+ return()=>{let {m,p,t}=s,F=([x,y])=>m?[-y,x]:[2*x,2*y],points=p===3?[[0,0],...pts,[1,1]]:seq(0,1,150,u=>[ [u,u],[u,u*u],[min(1,2*u),max(0,2*u-1)] ][p]),S=[0],n=points.length-1,j=round(n*t);
+ c=plane(0,-.25,1.25,-.25,1.25,true);for(let i=0;i<=6;i++)for(let h=0;h<=6;h++){let u=[i/6,h/6];c.arrow(...u,...plus(u,F(u),.045),K,1)}
+ for(let i=1;i<=n;i++){let a=points[i-1],b=points[i],w=dot(F(times(plus(a,b),.5)),plus(b,a,-1));S.push(S[i-1]+w);c.line(...a,...b,i>j?K:abs(w)<1e-10?V:w>0?G:R,3)}c.dot(...points[j],O,6);
+ let l=min(...S),h=max(...S),d=(h-l||1)*.15,b=plane(1,0,1,l-d,h+d);path(b,S.map((y,i)=>[i/n,y]));b.dot(j/n,S[j],O);
+ show(['Work so far',S[j]],['Total work',S[n]],['Straight path',m?0:2]);explain('Teal adds work, red subtracts, violet is zero. Drag a path to change the completed polyline.','Dot the field at each segment midpoint with its displacement.','For (2x,2y), the potential x² + y² fixes the total. For (−y,x), changing paths can change work.')
+ }
+},'t')
+lab('green','Green’s Theorem','Cancel oriented interior edges of adjacent cells and compare curl with boundary circulation.','Why do only the outer edges survive?',[slider('n','Subdivisions',1,9,3,1),slider('k','Rotation strength',-2,2,1),slider('t','Cancellation',0,1,0,.01)],[['Counterclockwise cell boundaries',360]],({s,plane,show,explain})=>()=>{
+ let {n,k,t}=s,c=plane(0,-.12,1.12,-.12,1.12,true),h=1/n;
+ for(let i=0;i<n;i++)for(let j=0;j<n;j++){let x=i*h,y=j*h,d=.09*h*(1-t),points=[[x+d,y+d],[x+h-d,y+d],[x+h-d,y+h-d],[x+d,y+h-d]];
+ [j===0,i===n-1,j===n-1,i===0].forEach((outer,l)=>{if(outer||t<1)c.arrow(...points[l],...points[(l+1)%4],outer?B:hexA(l<2?G:O,1-t),1.7)})}
+ show(['Cell circulation',2*k*h*h],['Boundary',2*k],['Integrated curl',2*k]);explain('F = (−ky,kx). Arrows show traversal direction. Opposite traversals of each shared edge cancel.','Qₓ − Pᵧ = 2k. Multiply by the unit area.','Along the top and right edges, work is k each. The other edges contribute zero.')
+},'t')
+lab('stokes','Stokes’ Theorem','Bend a disk into a cap without changing its boundary. Reverse orientation to change both signs.','Does the shape of the spanning surface change circulation?',[slider('h','Cap height',-1,1,.6),slider('r','Boundary radius',.5,2,1),slider('k','Field strength',-2,2,1),mode('Orientation',['Upward','Downward']),ang],[space],({s,view,show,explain})=>()=>{
+ let {m,r,k,h,t}=s,j=m?-1:1,v=view(0,2.8),f=a=>[r*cos(a),r*sin(a),0],w=T*k*r*r*j;
+ v.mesh((a,b)=>[a*r*cos(T*b),a*r*sin(T*b),h*(1-a*a)],24);
+ v.line(seq(0,T,96,f),B,3);v.line(seq(0,j*t,80,f),R,4);v.arrow(f(j*t),f(j*(t+.24)),O);
+ for(let a of [0,PI/2,PI,1.5*PI]){let u=[.6*r*cos(a),.6*r*sin(a),h*.64];v.arrow(u,plus(u,unit([1.2*h*cos(a)/r,1.2*h*sin(a)/r,1]),.6*j),V)}
+ show(['Circulation so far',k*r*r*j*t],['Full circulation',w],['Curl flux',w]);explain('F = (−ky,kx,0). Purple normals set the positive direction.','Curl = (0,0,2k). Its flux is ±2kπr² by projection.','On the rim F · dr = ±kr² dθ. The cap height never enters the result.')
+},'t',true)
+lab('flux','Divergence Theorem','Compare outward flux with integrated divergence for a cube or sphere.','How does doubling the radius affect flux in a linear field?',[mode('Closed surface',['Sphere','Cube']),slider('r','Radius or half-width',.5,2,1),slider('k','Source strength',-2,2,1),slider('t','Surface fraction',0,1,.5,.01)],[space],({s,view,show,explain})=>()=>{
+ let {r,k,t,m}=s,v=view(0,3.45),vol=m?8*r**3:4*PI*r**3/3;
+ if(!m)v.mesh((x,y)=>[r*cos(T*x*t)*sin(PI*y),r*sin(T*x*t)*sin(PI*y),r*cos(PI*y)],22);
+ for(let i=0;i<3;i++)for(let sign of [-1,1]){let f=(x,y)=>{let a=[];a[i]=sign*r;a[(i+1)%3]=x*r;a[(i+2)%3]=y*r;return a};
+ if(m)v.mesh((x,y)=>f(2*x*t-1,2*y-1),5);
+ let p=f(0,0);v.arrow(p,times(p,1+.3*k),k<0?R:B)}
+ show(['Volume',vol],['Divergence',3*k],['Flux on patch',3*k*vol*t],['Full flux',3*k*vol]);explain('F = k(x,y,z). Arrows show sampled field directions. The surface grows from zero to full coverage.','The divergence is constant: 3k. Integrate over the whole enclosed volume.','On each face or the sphere F · n = kr. Multiply by total area to check.')
+},'t',true)
+})();
+
+
 const DIFF_LABEL={intro:'Intro',inter:'Intermediate',adv:'Advanced'};
 const DIFF_CLASS={intro:'diff-intro',inter:'diff-inter',adv:'diff-adv'};
 function renderCatalog(){
@@ -4167,7 +4498,7 @@ function shareApplet(){
 
 document.addEventListener('keydown',e=>{
   if(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA'||e.target.tagName==='SELECT')return;
-  if(e.key==='Escape'&&viewEl.style.display==='block') goHome();
+  if(document.fullscreenElement)return; if(e.key==='Escape'&&viewEl.style.display==='block') goHome();
   if(e.key==='/'){ e.preventDefault(); document.getElementById('searchInput')?.focus(); goHome(); }
 });
 
@@ -4188,6 +4519,17 @@ function openApplet(id){
   const guidingHTML = ap.questions ? `<div class="guiding"><div class="q-title">🎯 Think about these as you explore</div><ol>${ap.questions.map(q=>`<li>${q}</li>`).join('')}</ol></div>` : '';
   head.innerHTML=`<h2>${ap.title}</h2><p>${ap.blurb}</p>${guidingHTML}`;
   const hostBox=document.createElement('div');
+  const modes=UI.buttons(['Explore','Guided learning','Challenge','Classroom','Full screen'].map((label,i)=>({label,onclick:async e=>{
+    if(i===4){try{if(document.fullscreenElement)await document.exitFullscreen();else await viewEl.requestFullscreen()}catch{e.currentTarget?.setAttribute('title','Use browser full screen')}return}
+    w.classList.toggle('lecturing',i===3);hostBox.classList.toggle('clhidden',i===2);prediction.hidden=i!==2;
+    hostBox.querySelectorAll('details').forEach(d=>d.open=i===1);
+    for(let b of modes.querySelectorAll('button')){b.classList.toggle('clselected',b===e.currentTarget);b.setAttribute('aria-pressed',String(b===e.currentTarget))}
+    guide.hidden=i!==1;
+  }})));
+  const guide=UI.note('Identify the changing variable. Write the governing relationship, predict the sign or size, then move one slider and explain the result.');guide.hidden=true;
+  const prediction=document.createElement('div');prediction.hidden=true;prediction.className='clpredict';const response=UI.textarea({label:'Predict the result before changing a parameter',value:'',hint:'Your response stays on this page.',onchange:()=>{}});prediction.append(response,UI.buttons([{label:'Reveal & compare',onclick:()=>hostBox.classList.remove('clhidden')},{label:'Try again',onclick:()=>{response.set('');hostBox.classList.add('clhidden')}}]));
+  head.append(modes,guide,prediction);
+
   w.append(top,head,hostBox); viewEl.appendChild(w);
   try{ ap.build(hostBox); }catch(e){ hostBox.innerHTML=`<div class="panel">This tool hit an error: <code>${e.message}</code></div>`; console.error(e); }
   hostBox.addEventListener('keydown',e=>{
